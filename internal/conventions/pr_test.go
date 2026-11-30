@@ -218,6 +218,17 @@ func TestFirstSectionPrefersTheEarlierName(t *testing.T) {
 	}
 }
 
+func TestFirstSectionSkipsHeadingsInIssueListItems(t *testing.T) {
+	problem := SectionList([]string{"First symptom\n\n### Fix\n\nPrior workaround", "Second symptom"})
+	body := Sections{Problem: problem, Fix: "Implement the real repair"}.Compose()
+	if got := FirstSection(body, "Fix", "Approach"); got != "Implement the real repair" {
+		t.Errorf("FirstSection(Fix, Approach) = %q, want the issue's Fix section", got)
+	}
+	if got := FirstSection(body, "Problem", "Goal"); got != problem {
+		t.Errorf("FirstSection(Problem, Goal) = %q, want %q", got, problem)
+	}
+}
+
 func TestIsConventionalBranch(t *testing.T) {
 	for _, branch := range []string{"feat/x", "fix/x", "chore/x", "docs/x"} {
 		if !IsConventionalBranch(branch) {
@@ -367,6 +378,9 @@ func TestReviewSection(t *testing.T) {
 		want string
 	}{
 		{"canonical header", "### Testing\n\nran the suite", "ran the suite"},
+		{"indented top-level header", "  ### Testing\n\nran the suite", "ran the suite"},
+		{"header inside a bullet", "### What\n\n- a change\n\n  ### Testing\n\n  old notes\n- another change", ""},
+		{"bold label inside a bullet", "### What\n\n- a change\n\n  **Testing**\n\n  old notes\n- another change", ""},
 		{"other heading level", "## Testing\n\nran the suite", "ran the suite"},
 		{"bold line", "**Testing**\n\nran the suite", "ran the suite"},
 		{"bold line with colon", "**Testing:**\n\nran the suite", "ran the suite"},
