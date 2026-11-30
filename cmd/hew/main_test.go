@@ -468,6 +468,64 @@ func TestOpenQuestionsFlowFromTheFlagToTheSections(t *testing.T) {
 	}
 }
 
+func TestIssueProseSectionFlags(t *testing.T) {
+	commands := [][]string{{"create"}, {"epic", "create"}, {"draft"}}
+	sections := []struct {
+		flag    string
+		heading string
+	}{
+		{"where", "Where"},
+		{"problem", "Problem"},
+		{"goal", "Goal"},
+		{"fix", "Fix"},
+		{"approach", "Approach"},
+	}
+	cases := []struct {
+		name   string
+		values []string
+		body   string
+	}{
+		{"single", []string{"- First, with a comma\n- Second"}, "- First, with a comma\n- Second"},
+		{"repeated", []string{"First, with a comma\ncontinuation", "Second"}, "- First, with a comma\n  continuation\n- Second"},
+	}
+
+	for _, command := range commands {
+		for _, section := range sections {
+			for _, tc := range cases {
+				t.Run(strings.Join(command, " ")+"/"+section.flag+"/"+tc.name, func(t *testing.T) {
+					var args []string
+					for _, value := range tc.values {
+						args = append(args, "--"+section.flag, value)
+					}
+					var got string
+					_, err := runLeaf(t, command, args, func(cmd *ucli.Command) {
+						got = sectionsFromFlags(cmd).Compose()
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if want := "### " + section.heading + "\n\n" + tc.body; got != want {
+						t.Errorf("body = %q, want %q", got, want)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestDraftRepeatedSectionsStillRejectMixedWordings(t *testing.T) {
+	for _, pair := range [][2]string{{"--problem", "--goal"}, {"--fix", "--approach"}} {
+		t.Run(pair[0], func(t *testing.T) {
+			args := []string{"hew", "draft", pair[0], "First", pair[0], "Second", pair[1], "Other wording"}
+			err := root().Run(context.Background(), args)
+			want := pair[0] + " and " + pair[1] + " are mutually exclusive"
+			if appcli.ExitCode(err) != appcli.ExitUsage || !strings.Contains(fmt.Sprint(err), want) {
+				t.Errorf("err = %v, want usage error with %q", err, want)
+			}
+		})
+	}
+}
+
 // TestCreateAndApplyComposeIdenticalBodies pins the other half of #47: the
 // same checklist input must produce the same body whichever path files the
 // issue. done-when is a JSON array in a plan, so apply never split it; create

@@ -98,13 +98,13 @@ Repeat the flag once per line.
 For a diff sketch, file tree or diagram, compose the body in a file and pass
 --body-file; the section flags are for short text.`
 
-// PRList renders the values of a repeatable section flag. One value is
+// SectionList renders the values of a repeatable section flag. One value is
 // returned verbatim, so a caller that passes a single string gets the same
 // body it always did; several become a markdown bullet list, one item per
 // value. Blank values are dropped; a leading "- " or "* " the author already
 // wrote is stripped so it does not nest as "- - item"; and a continuation line
 // is indented under its bullet so it stays part of that item.
-func PRList(values []string) string {
+func SectionList(values []string) string {
 	if len(values) == 1 {
 		return values[0]
 	}
@@ -259,59 +259,46 @@ func issueRef(word string) (int, bool) {
 	return n, true
 }
 
-// Section extracts the content under a "### Name" header from an issue
-// body, empty when absent. It lets the PR body be composed from what the
-// issue already says instead of asking an agent to retype it.
+// Section extracts the content under a top-level "### Name" heading, empty
+// when absent. Headings inside Markdown blocks stay part of the content.
 func Section(body, name string) string {
 	header := "### " + name
 	lines := strings.Split(body, "\n")
+	start, end := -1, len(lines)
+	var blocks outcomeBlocks
 	for i, line := range lines {
-		if !strings.EqualFold(strings.TrimSpace(line), header) {
+		trimmed := strings.TrimSpace(line)
+		if blocks.consume(line, trimmed) || !strings.HasPrefix(trimmed, "### ") {
 			continue
 		}
-		j := i + 1
-		for j < len(lines) && !strings.HasPrefix(lines[j], "### ") {
-			j++
+		if start >= 0 {
+			end = i
+			break
 		}
-		return strings.TrimSpace(strings.Join(lines[i+1:j], "\n"))
+		if strings.EqualFold(trimmed, header) {
+			start = i + 1
+		}
 	}
-	return ""
+	if start < 0 {
+		return ""
+	}
+	return strings.TrimSpace(strings.Join(lines[start:end], "\n"))
 }
 
 // templateSections are the PR body sections a bold label can stand in for.
 var templateSections = []string{"What", "Why", "Testing", "Risk"}
 
-// ReviewSection extracts the content under a section from a body nobody
-// templated, such as --body-file. Section trusts a "### Name" line; this reads
-// structure instead: a heading of any level or a bold label opens the
-// section, any heading or a bold label naming another template section ends
-// it, and fenced or indented code is never a heading. Closing/epic trailer
-// lines are skipped rather than read as content. Every occurrence counts, so
-// an empty first heading does not hide a real later one.
+// ReviewSection extracts section content from a free-form body. A top-level
+// heading of any level or a bold section label can open or end a section.
+// Closing and epic trailers are skipped. Every occurrence counts, so an
+// empty first heading does not hide a real later one.
 func ReviewSection(body, name string) string {
 	var content []string
-	var fence string
+	var blocks outcomeBlocks
 	inSection := false
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if fence == "" && (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) {
-			// Four spaces make an indented code block, whatever it looks like.
-			if inSection {
-				content = append(content, line)
-			}
-			continue
-		}
-		if fence != "" {
-			if strings.HasPrefix(trimmed, fence) && strings.Trim(trimmed, fence[:1]) == "" {
-				fence = ""
-			}
-			if inSection {
-				content = append(content, line)
-			}
-			continue
-		}
-		if marker := openingFence(trimmed); marker != "" {
-			fence = marker
+		if blocks.consume(line, trimmed) {
 			if inSection {
 				content = append(content, line)
 			}

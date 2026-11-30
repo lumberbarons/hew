@@ -218,6 +218,17 @@ func TestFirstSectionPrefersTheEarlierName(t *testing.T) {
 	}
 }
 
+func TestFirstSectionSkipsHeadingsInIssueListItems(t *testing.T) {
+	problem := SectionList([]string{"First symptom\n\n### Fix\n\nPrior workaround", "Second symptom"})
+	body := Sections{Problem: problem, Fix: "Implement the real repair"}.Compose()
+	if got := FirstSection(body, "Fix", "Approach"); got != "Implement the real repair" {
+		t.Errorf("FirstSection(Fix, Approach) = %q, want the issue's Fix section", got)
+	}
+	if got := FirstSection(body, "Problem", "Goal"); got != problem {
+		t.Errorf("FirstSection(Problem, Goal) = %q, want %q", got, problem)
+	}
+}
+
 func TestIsConventionalBranch(t *testing.T) {
 	for _, branch := range []string{"feat/x", "fix/x", "chore/x", "docs/x"} {
 		if !IsConventionalBranch(branch) {
@@ -287,51 +298,51 @@ func TestPRTitleLeavesEveryKnownPrefixAlone(t *testing.T) {
 
 // A single value is the shape every existing caller passes, so it must come
 // back untouched — no bullet, no trimming — or their composed bodies change.
-func TestPRListSingleValueIsVerbatim(t *testing.T) {
+func TestSectionListSingleValueIsVerbatim(t *testing.T) {
 	for _, in := range []string{"one paragraph", "  padded  ", "line one\nline two", "- already a bullet", ""} {
-		if got := PRList([]string{in}); got != in {
-			t.Errorf("PRList([%q]) = %q, want it unchanged", in, got)
+		if got := SectionList([]string{in}); got != in {
+			t.Errorf("SectionList([%q]) = %q, want it unchanged", in, got)
 		}
 	}
-	if got := PRList(nil); got != "" {
-		t.Errorf("PRList(nil) = %q, want empty", got)
+	if got := SectionList(nil); got != "" {
+		t.Errorf("SectionList(nil) = %q, want empty", got)
 	}
 }
 
-func TestPRListRendersSeveralValuesAsBullets(t *testing.T) {
-	got := PRList([]string{"`go build ./...` passes", "`golangci-lint run` is clean"})
+func TestSectionListRendersSeveralValuesAsBullets(t *testing.T) {
+	got := SectionList([]string{"`go build ./...` passes", "`golangci-lint run` is clean"})
 	want := "- `go build ./...` passes\n- `golangci-lint run` is clean"
 	if got != want {
-		t.Errorf("PRList() =\n%s\n\nwant\n%s", got, want)
+		t.Errorf("SectionList() =\n%s\n\nwant\n%s", got, want)
 	}
 }
 
 // A continuation line indented under its bullet stays part of that item; at
 // column zero it would end the list and read as a stray paragraph.
-func TestPRListIndentsContinuationLines(t *testing.T) {
-	got := PRList([]string{"first\nsecond line", "third"})
+func TestSectionListIndentsContinuationLines(t *testing.T) {
+	got := SectionList([]string{"first\nsecond line", "third"})
 	want := "- first\n  second line\n- third"
 	if got != want {
-		t.Errorf("PRList() =\n%s\n\nwant\n%s", got, want)
+		t.Errorf("SectionList() =\n%s\n\nwant\n%s", got, want)
 	}
 }
 
 // An empty occurrence (an unset shell variable) must not leave a bare "- ",
 // and once the blanks are gone one survivor is the single-value shape.
-func TestPRListDropsBlankValues(t *testing.T) {
-	if got, want := PRList([]string{"a", " ", "", "b"}), "- a\n- b"; got != want {
-		t.Errorf("PRList() = %q, want %q", got, want)
+func TestSectionListDropsBlankValues(t *testing.T) {
+	if got, want := SectionList([]string{"a", " ", "", "b"}), "- a\n- b"; got != want {
+		t.Errorf("SectionList() = %q, want %q", got, want)
 	}
-	if got, want := PRList([]string{"", "only"}), "only"; got != want {
-		t.Errorf("PRList() = %q, want %q", got, want)
+	if got, want := SectionList([]string{"", "only"}), "only"; got != want {
+		t.Errorf("SectionList() = %q, want %q", got, want)
 	}
-	if got := PRList([]string{"", " "}); got != "" {
-		t.Errorf("PRList() = %q, want empty", got)
+	if got := SectionList([]string{"", " "}); got != "" {
+		t.Errorf("SectionList() = %q, want empty", got)
 	}
 }
 
 func TestPRComposeRendersListUnderSectionHeader(t *testing.T) {
-	got := PRSections{Testing: PRList([]string{"build passes", "lint is clean"})}.Compose(PRTrailers{Fixes: []int{57}})
+	got := PRSections{Testing: SectionList([]string{"build passes", "lint is clean"})}.Compose(PRTrailers{Fixes: []int{57}})
 	want := "### Testing\n\n- build passes\n- lint is clean\n\nFixes #57"
 	if got != want {
 		t.Errorf("Compose() =\n%s\n\nwant\n%s", got, want)
@@ -344,17 +355,17 @@ func TestPRComposeRendersListUnderSectionHeader(t *testing.T) {
 }
 
 // An author who writes their own bullets for each value must not get "- - item".
-func TestPRListStripsBullets(t *testing.T) {
-	got := PRList([]string{"- build passes", "* lint clean", "plain"})
+func TestSectionListStripsBullets(t *testing.T) {
+	got := SectionList([]string{"- build passes", "* lint clean", "plain"})
 	if want := "- build passes\n- lint clean\n- plain"; got != want {
-		t.Errorf("PRList() =\n%s\n\nwant\n%s", got, want)
+		t.Errorf("SectionList() =\n%s\n\nwant\n%s", got, want)
 	}
 }
 
-func TestPRListKeepsBlankContinuationLinesEmpty(t *testing.T) {
-	got := PRList([]string{"before:\n\nafter:", "x"})
+func TestSectionListKeepsBlankContinuationLinesEmpty(t *testing.T) {
+	got := SectionList([]string{"before:\n\nafter:", "x"})
 	if want := "- before:\n\n  after:\n- x"; got != want {
-		t.Errorf("PRList() = %q, want %q", got, want)
+		t.Errorf("SectionList() = %q, want %q", got, want)
 	}
 }
 
@@ -367,6 +378,9 @@ func TestReviewSection(t *testing.T) {
 		want string
 	}{
 		{"canonical header", "### Testing\n\nran the suite", "ran the suite"},
+		{"indented top-level header", "  ### Testing\n\nran the suite", "ran the suite"},
+		{"header inside a bullet", "### What\n\n- a change\n\n  ### Testing\n\n  old notes\n- another change", ""},
+		{"bold label inside a bullet", "### What\n\n- a change\n\n  **Testing**\n\n  old notes\n- another change", ""},
 		{"other heading level", "## Testing\n\nran the suite", "ran the suite"},
 		{"bold line", "**Testing**\n\nran the suite", "ran the suite"},
 		{"bold line with colon", "**Testing:**\n\nran the suite", "ran the suite"},

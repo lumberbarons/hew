@@ -174,7 +174,7 @@ hew search <terms> [--state open|closed] [--limit N]
                                # text search over vetted issues, open+closed by default,
                                    # best-match order — check for an existing issue before filing one
 hew create --type bug|enhancement|task|idea --title "..."
-              [--where X] [--problem|--goal "..."] [--fix|--approach "..."]
+              [--where X]... [--problem|--goal "..."]... [--fix|--approach "..."]...
               [--open-questions "..."]... # optional discovery questions
               [--done-when "..."]...   # section flags compose the body template
               [--priority P0..P4] [--area X] [--blocked-by N] [--parent N]
@@ -294,8 +294,12 @@ hew draft --check draft.md           # names any text still outside code spans
 hew create --type task --title "..." --body-file draft.md
 ```
 
-`draft` takes the section flags `create` takes and composes the same body; it reports findings
-but never inserts backticks for you, and `--out` refuses a file that already exists so a
+`create`, `epic create`, and `draft` share the same repeatable body flags.
+Pass `--fix "First step" --fix "Second step"` to create a bullet list.
+A single prose value keeps its Markdown formatting, and commas stay in the text.
+Choose one of `--problem` and `--goal`, and one of `--fix` and `--approach`.
+
+`draft` reports findings without inserting backticks, and `--out` refuses a file that already exists so a
 revised draft is not overwritten. `hew epic create --body-file draft.md` publishes an epic body
 the same way. `create` itself still only warns.
 
