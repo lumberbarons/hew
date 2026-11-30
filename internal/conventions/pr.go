@@ -98,13 +98,13 @@ Repeat the flag once per line.
 For a diff sketch, file tree or diagram, compose the body in a file and pass
 --body-file; the section flags are for short text.`
 
-// PRList renders the values of a repeatable section flag. One value is
+// SectionList renders the values of a repeatable section flag. One value is
 // returned verbatim, so a caller that passes a single string gets the same
 // body it always did; several become a markdown bullet list, one item per
 // value. Blank values are dropped; a leading "- " or "* " the author already
 // wrote is stripped so it does not nest as "- - item"; and a continuation line
 // is indented under its bullet so it stays part of that item.
-func PRList(values []string) string {
+func SectionList(values []string) string {
 	if len(values) == 1 {
 		return values[0]
 	}

@@ -423,11 +423,11 @@ func searchCmd() *ucli.Command {
 // epic create and draft so the three accept exactly the same section input.
 func sectionFlags() []ucli.Flag {
 	return []ucli.Flag{
-		&ucli.StringFlag{Name: "where", Usage: "body section: where the work lives"},
-		&ucli.StringFlag{Name: "problem", Usage: "body section: the problem (or use --goal)"},
-		&ucli.StringFlag{Name: "goal", Usage: "body section: the goal (or use --problem)"},
-		&ucli.StringFlag{Name: "fix", Usage: "body section: the fix (or use --approach)"},
-		&ucli.StringFlag{Name: "approach", Usage: "body section: the approach (or use --fix)"},
+		&proseSliceFlag{Name: "where", Usage: "where the work lives (repeat for a bullet list)"},
+		&proseSliceFlag{Name: "problem", Usage: "the problem (or use --goal). Repeat for a bullet list"},
+		&proseSliceFlag{Name: "goal", Usage: "the goal (or use --problem). Repeat for a bullet list"},
+		&proseSliceFlag{Name: "fix", Usage: "the fix (or use --approach). Repeat for a bullet list"},
+		&proseSliceFlag{Name: "approach", Usage: "the approach (or use --fix). Repeat for a bullet list"},
 		&proseSliceFlag{Name: "open-questions", Usage: "optional discovery question (repeatable)"},
 		&proseSliceFlag{Name: "done-when", Usage: "acceptance checklist item (repeatable)"},
 	}
@@ -445,11 +445,11 @@ func bodyFlags() []ucli.Flag {
 
 func sectionsFromFlags(cmd *ucli.Command) conventions.Sections {
 	return conventions.Sections{
-		Where:         cmd.String("where"),
-		Problem:       cmd.String("problem"),
-		Goal:          cmd.String("goal"),
-		Fix:           cmd.String("fix"),
-		Approach:      cmd.String("approach"),
+		Where:         conventions.SectionList(cmd.StringSlice("where")),
+		Problem:       conventions.SectionList(cmd.StringSlice("problem")),
+		Goal:          conventions.SectionList(cmd.StringSlice("goal")),
+		Fix:           conventions.SectionList(cmd.StringSlice("fix")),
+		Approach:      conventions.SectionList(cmd.StringSlice("approach")),
 		OpenQuestions: cmd.StringSlice("open-questions"),
 		DoneWhen:      cmd.StringSlice("done-when"),
 	}
@@ -722,10 +722,10 @@ repository. --ready and --base are creation-only flags.
 // plain paragraph.
 func prSectionsFromFlags(cmd *ucli.Command) conventions.PRSections {
 	return conventions.PRSections{
-		What:    conventions.PRList(cmd.StringSlice("what")),
-		Why:     conventions.PRList(cmd.StringSlice("why")),
-		Testing: conventions.PRList(cmd.StringSlice("testing")),
-		Risk:    conventions.PRList(cmd.StringSlice("risk")),
+		What:    conventions.SectionList(cmd.StringSlice("what")),
+		Why:     conventions.SectionList(cmd.StringSlice("why")),
+		Testing: conventions.SectionList(cmd.StringSlice("testing")),
+		Risk:    conventions.SectionList(cmd.StringSlice("risk")),
 	}
 }
 

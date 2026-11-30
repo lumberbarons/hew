@@ -1510,7 +1510,7 @@ func TestPRAmendPreservesAndClearsRisk(t *testing.T) {
 // or the tool would refuse to edit a PR it wrote itself.
 func TestPRAmendPreservesBulletListSections(t *testing.T) {
 	f, app := amendSetup()
-	testing := conventions.PRList([]string{"build passes\nsecond line", "lint clean"})
+	testing := conventions.SectionList([]string{"build passes\nsecond line", "lint clean"})
 	pr := f.openPRs["feat/30-work"]
 	pr.Body = conventions.PRSections{What: "w", Testing: testing, Risk: "r"}.Compose(conventions.PRTrailers{Fixes: []int{30}, Epics: []int{33}})
 	f.openPRs["feat/30-work"] = pr
@@ -1518,7 +1518,7 @@ func TestPRAmendPreservesBulletListSections(t *testing.T) {
 	if err := app.PR(context.Background(), PROpts{
 		Amend:        true,
 		SectionFlags: []string{"what"},
-		Sections:     conventions.PRSections{What: conventions.PRList([]string{"a", "b"})},
+		Sections:     conventions.PRSections{What: conventions.SectionList([]string{"a", "b"})},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -54,39 +54,39 @@ flag hew block --on int repeatable
 flag hew close --completed bool
 flag hew close --duplicate-of int
 flag hew close --reason string
-flag hew create --approach string
+flag hew create --approach string repeatable
 flag hew create --area string repeatable
 flag hew create --blocked-by int repeatable
 flag hew create --body-file string
 flag hew create --discovered-from int
 flag hew create --done-when string repeatable
 flag hew create --edit bool
-flag hew create --fix string
-flag hew create --goal string
+flag hew create --fix string repeatable
+flag hew create --goal string repeatable
 flag hew create --parent int
 flag hew create --priority string
-flag hew create --problem string
+flag hew create --problem string repeatable
 flag hew create --title string
 flag hew create --type string
-flag hew create --where string
-flag hew draft --approach string
+flag hew create --where string repeatable
+flag hew draft --approach string repeatable
 flag hew draft --check string
 flag hew draft --done-when string repeatable
-flag hew draft --fix string
-flag hew draft --goal string
+flag hew draft --fix string repeatable
+flag hew draft --goal string repeatable
 flag hew draft --out string
-flag hew draft --problem string
-flag hew draft --where string
-flag hew epic create --approach string
+flag hew draft --problem string repeatable
+flag hew draft --where string repeatable
+flag hew epic create --approach string repeatable
 flag hew epic create --body-file string
 flag hew epic create --children int repeatable
 flag hew epic create --done-when string repeatable
 flag hew epic create --edit bool
-flag hew epic create --fix string
-flag hew epic create --goal string
-flag hew epic create --problem string
+flag hew epic create --fix string repeatable
+flag hew epic create --goal string repeatable
+flag hew epic create --problem string repeatable
 flag hew epic create --title string
-flag hew epic create --where string
+flag hew epic create --where string repeatable
 flag hew epic status --state string
 flag hew init --local bool
 flag hew list --bodies bool

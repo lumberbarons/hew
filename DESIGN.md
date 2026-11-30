@@ -82,13 +82,16 @@ never hidden, never auto-"repaired". `prime` *teaches* the conventions.
   but is never selected as the epic's next child.
 - **Discovered work** links back: `Discovered while working on #123` in the body,
   via `--discovered-from 123`.
-- **Body template**: `### Where` / `### Problem`|`### Goal` / `### Fix`|`### Approach` /
-  `### Done when` (checklist). Composed structurally by the create section flags
-  (`--where`, `--problem`|`--goal`, `--fix`|`--approach`, repeatable `--done-when`) —
-  headings, order, checklist formatting, and empty-section omission are write-path
-  guarantees, not taught conventions. `--body-file` is the escape hatch for
-  long-form bodies with code blocks. Wording pairs pick one flag; word choice is
-  never policed against the type.
+- **Issue bodies** use `### Where`, `### Problem` or `### Goal`,
+  `### Fix` or `### Approach`, `### Open questions`, and `### Done when`.
+  The create section flags supply the content
+  (`--where`, `--problem`|`--goal`, `--fix`|`--approach`, `--open-questions`, `--done-when`).
+  The composer sets the headings and their order and omits empty sections.
+  All section flags are repeatable. The prose sections render a single value as
+  supplied and multiple values as Markdown bullets in input order. Open questions
+  render as bullets and acceptance items as checkboxes. Commas are part of the
+  value. `--body-file` accepts long-form bodies with code blocks. Choose one flag
+  from each wording pair. Either spelling works for any issue type.
 - **Code-shaped text is marked up, and the tool checks rather than guesses**:
   commands, flags, branch names, paths and error strings are written as code
   spans. Unlike the rest of the tool's output, issue and PR bodies are read in a
