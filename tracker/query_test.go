@@ -79,6 +79,9 @@ func TestSnapshotListAppliesTheCommandsFiltersInListOrder(t *testing.T) {
 		t.Errorf("List(label) = %v, want %v", got, want)
 	}
 
+	if got, want := numbers(snapshot.List(ListFilter{NoEpic: true})), []int{1, 3, 4}; !slices.Equal(got, want) {
+		t.Errorf("List(no epic) = %v, want %v", got, want)
+	}
 	if got, want := numbers(snapshot.List(ListFilter{Epic: 10})), []int{11}; !slices.Equal(got, want) {
 		t.Errorf("List(epic) = %v, want %v", got, want)
 	}
@@ -101,6 +104,16 @@ func TestSnapshotListAppliesTheCommandsFiltersInListOrder(t *testing.T) {
 // type, not from a literal label: a legacy task carrying an idea label stays a
 // task, an epic stays a container, and an untriaged issue stays behind triage.
 // The state filter still narrows what the snapshot fetched.
+func TestListFilterRejectsEpicWithNoEpic(t *testing.T) {
+	var invalid *InvalidInputError
+	if err := (ListFilter{Epic: 10, NoEpic: true}).Validate(); !errors.As(err, &invalid) || invalid.Field != "noEpic" {
+		t.Errorf("Validate(epic+noEpic) = %v, want an *InvalidInputError naming noEpic", err)
+	}
+	if err := (ListFilter{NoEpic: true}).Validate(); err != nil {
+		t.Errorf("Validate(noEpic) = %v", err)
+	}
+}
+
 func TestSnapshotListFiltersByNormalizedType(t *testing.T) {
 	idea := fixture(1, "An idea", "P2", "idea")
 	legacy := fixture(2, "Legacy task", "P2", "task", "idea")

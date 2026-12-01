@@ -108,6 +108,9 @@ type ListOpts struct {
 	// or idea — so `--type idea` lists ideas without matching a literal label.
 	Type string
 	Epic int
+	// NoEpic keeps issues outside every epic: no parent, and not an epic. It
+	// is an alternative to Epic.
+	NoEpic bool
 	// State is "open", "closed", or "all"; empty means the default, which is
 	// open — except under Epic, where progress means seeing what is done as
 	// well as what is left.
@@ -175,11 +178,14 @@ func (a *App) List(ctx context.Context, opts ListOpts) error {
 	if err := checkLimit(opts.Limit); err != nil {
 		return err
 	}
+	if opts.NoEpic && opts.Epic != 0 {
+		return usageErr("--no-epic and --epic are alternatives; pass only one")
+	}
 	states, err := listStates(opts)
 	if err != nil {
 		return err
 	}
-	filter := tracker.ListFilter{Label: opts.Label, Type: opts.Type, Epic: opts.Epic}
+	filter := tracker.ListFilter{Label: opts.Label, Type: opts.Type, Epic: opts.Epic, NoEpic: opts.NoEpic}
 	if err := filter.Validate(); err != nil {
 		var invalid *tracker.InvalidInputError
 		if errors.As(err, &invalid) {

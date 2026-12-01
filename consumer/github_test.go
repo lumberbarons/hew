@@ -163,6 +163,9 @@ func TestExternalConsumerDrivesGitHubWorkflows(t *testing.T) {
 	if children := snapshot.List(tracker.ListFilter{Epic: epic.Issue.Number}); len(children) != 1 {
 		t.Errorf("List(epic) = %+v", children)
 	}
+	if loose := snapshot.List(tracker.ListFilter{NoEpic: true}); len(loose) != 1 || loose[0].Number != blocker.Issue.Number {
+		t.Errorf("List(no epic) = %+v, want only #%d", loose, blocker.Issue.Number)
+	}
 	if epics := snapshot.Epics(); len(epics) != 1 || epics[0].Number != epic.Issue.Number {
 		t.Errorf("Epics = %+v", epics)
 	}

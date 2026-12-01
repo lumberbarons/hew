@@ -37,6 +37,20 @@ func TestListFiltersWithoutReordering(t *testing.T) {
 		t.Errorf("List(label+epic) = %v, want no issue satisfying both", listNumbers(got))
 	}
 
+	if got, want := listNumbers(List(issues, ListFilter{NoEpic: true})), []int{1, 3}; !slices.Equal(got, want) {
+		t.Errorf("List(no epic) = %v, want %v", got, want)
+	}
+	// An epic is not outside the hierarchy, whether it has children, only
+	// the marker, or sits under another epic.
+	epics := []Issue{
+		{Number: 10, Title: "Parent", Labels: []string{"P2", "task"}, SubIssuesTotal: 1},
+		{Number: 11, Title: "Childless", Labels: []string{"P2", "epic"}},
+		ready,
+	}
+	if got, want := listNumbers(List(epics, ListFilter{NoEpic: true})), []int{1}; !slices.Equal(got, want) {
+		t.Errorf("List(no epic) over epics = %v, want %v", got, want)
+	}
+
 	// SortForList supplies the order; List must preserve it rather than
 	// re-deriving one.
 	sorted := slices.Clone(issues)

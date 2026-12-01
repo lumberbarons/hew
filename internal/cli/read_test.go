@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -345,6 +346,66 @@ func TestListFilters(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "#11") || strings.Contains(out.String(), "#1 ") {
 		t.Errorf("epic filter output:\n%s", out.String())
+	}
+}
+
+// --no-epic keeps the issues outside any epic and composes with the other
+// list filters.
+func TestListNoEpic(t *testing.T) {
+	epicIssue := issue(10, "Epic: big", "P2", "epic")
+	epicIssue.SubIssues = []model.Ref{{Number: 11, State: "OPEN"}}
+	epicIssue.SubIssuesTotal = 1
+	childless := issue(12, "Epic: empty", "P2", "epic")
+	child := issue(11, "Child", "P2", "task", "tests")
+	child.Parent = &model.Ref{Number: 10, State: "OPEN"}
+	closed := issue(3, "Closed loose", "P2", "bug")
+	closed.State = "CLOSED"
+	f := newFake(
+		issue(1, "Loose bug", "P2", "bug", "tests"),
+		issue(2, "Loose feature", "P1", "enhancement"),
+		issue(4, "Untriaged loose"),
+		closed, epicIssue, child, childless,
+	)
+
+	for _, tc := range []struct {
+		name string
+		opts ListOpts
+		want []string
+	}{
+		{"open by default", ListOpts{NoEpic: true}, []string{"#2", "#1"}},
+		{"type", ListOpts{NoEpic: true, Type: "bug"}, []string{"#1"}},
+		{"label", ListOpts{NoEpic: true, Label: "tests"}, []string{"#1"}},
+		{"closed", ListOpts{NoEpic: true, State: stateClosed}, []string{"#3"}},
+		{"all", ListOpts{NoEpic: true, State: stateAll}, []string{"#2", "#1", "#3"}},
+		{"limit", ListOpts{NoEpic: true, Limit: 1}, []string{"#2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app, out, _ := newApp(f)
+			if err := app.List(ctx, tc.opts); err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+				number, _, _ := strings.Cut(line, " ")
+				got = append(got, number)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("list = %v, want %v:\n%s", got, tc.want, out.String())
+			}
+		})
+	}
+}
+
+func TestListNoEpicWithEpicIsAUsageError(t *testing.T) {
+	app, _, _ := newApp(newFake())
+	err := app.List(ctx, ListOpts{NoEpic: true, Epic: 10})
+	if got := ExitCode(err); got != ExitUsage {
+		t.Fatalf("exit = %d (%v), want %d", got, err, ExitUsage)
+	}
+	for _, flag := range []string{"--no-epic", "--epic"} {
+		if !strings.Contains(err.Error(), flag) {
+			t.Errorf("error %q does not name %s", err, flag)
+		}
 	}
 }
 
