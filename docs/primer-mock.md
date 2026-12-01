@@ -30,7 +30,7 @@ Conventions (enforced by the tool's write path):
 Output: one line per issue — #n priority type (areas) title [blocked by #m; epic done/total; in progress @user].
 list order: ready, claimed, blocked, epics. Prefer text; list-like --json is NDJSON.
 
-Commands: ready [--limit N (0 for all)] | list [--label X --type T --epic N --state open/closed/all --limit N --bodies (with --json)] |
+Commands: ready [--limit N (0 for all)] | list [--label X --type T --epic N --no-epic --state open/closed/all --limit N --bodies (with --json)] |
 show <n> | config (read-only: backend, repo or path/id) | search <terms> [--state open/closed --limit N] | triage [--search <terms>] |
 create --type T --title "..." --goal|--problem "..." --approach|--fix "..." --open-questions "..." --done-when "..." (repeatable)
   [--where X --priority Pn --area X --blocked-by N --parent N --discovered-from N] (--body-file F for long bodies) |
@@ -94,7 +94,7 @@ Conventions (enforced by the tool's write path):
 Output: one line per issue — #n priority type (areas) title [blocked by #m; epic done/total; in progress @user].
 list order: ready, claimed, blocked, epics. Prefer text; list-like --json is NDJSON.
 
-Commands: ready [--limit N (0 for all)] | list [--label X --type T --epic N --state open/closed/all --limit N --bodies (with --json)] |
+Commands: ready [--limit N (0 for all)] | list [--label X --type T --epic N --no-epic --state open/closed/all --limit N --bodies (with --json)] |
 show <n> | config (read-only: backend, repo or path/id) | search <terms> [--state open/closed --limit N] | triage [--search <terms>] |
 create --type T --title "..." --goal|--problem "..." --approach|--fix "..." --open-questions "..." --done-when "..." (repeatable)
   [--where X --priority Pn --area X --blocked-by N --parent N --discovered-from N] (--body-file F for long bodies) |

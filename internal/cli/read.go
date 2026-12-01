@@ -108,6 +108,9 @@ type ListOpts struct {
 	// or idea — so `--type idea` lists ideas without matching a literal label.
 	Type string
 	Epic int
+	// NoEpic keeps issues outside every epic: no parent, and not an epic. It
+	// is an alternative to Epic.
+	NoEpic bool
 	// State is "open", "closed", or "all"; empty means the default, which is
 	// open — except under Epic, where progress means seeing what is done as
 	// well as what is left.
@@ -164,6 +167,17 @@ func listStates(opts ListOpts) ([]tracker.State, error) {
 	return parseState(state, whenEmpty)
 }
 
+// listInputError spells a rejected list filter in the command's flag names.
+func listInputError(invalid *tracker.InvalidInputError) error {
+	switch invalid.Field {
+	case "type":
+		return usageErr("--type %s", invalid.Reason)
+	case "noEpic":
+		return usageErr("--no-epic and --epic are alternatives; pass only one")
+	}
+	return usageErr("%s", invalid.Reason)
+}
+
 // List shows issues, open by default, filtered by state, label, or epic
 // membership. Untriaged issues are omitted: their titles and bodies are
 // unvetted input, and list is a read an agent can reach without a human in
@@ -179,11 +193,11 @@ func (a *App) List(ctx context.Context, opts ListOpts) error {
 	if err != nil {
 		return err
 	}
-	filter := tracker.ListFilter{Label: opts.Label, Type: opts.Type, Epic: opts.Epic}
+	filter := tracker.ListFilter{Label: opts.Label, Type: opts.Type, Epic: opts.Epic, NoEpic: opts.NoEpic}
 	if err := filter.Validate(); err != nil {
 		var invalid *tracker.InvalidInputError
 		if errors.As(err, &invalid) {
-			return usageErr("--type %s", invalid.Reason)
+			return listInputError(invalid)
 		}
 		return err
 	}

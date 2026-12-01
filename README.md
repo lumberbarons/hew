@@ -164,8 +164,9 @@ hew prime                      # session-start context for agents
 hew ready [--limit N]          # open, non-epic, non-idea, triaged, zero open blockers;
                                   # P0→P4, capped at 30 by default (0 for all);
                                   # truncation warns
-hew list [--label X] [--type T] [--epic N] [--state open|closed|all]
+hew list [--label X] [--type T] [--epic N | --no-epic] [--state open|closed|all]
             [--limit N]          # prints all by default; truncation warns, like ready
+            [--no-epic]          # issues outside every epic: no parent, not an epic
             [--bodies]           # with --json: body on every line, dedup in one call;
                                    # untriaged issues are omitted — hew triage holds them
                                    # (--closed still works, deprecated: use --state closed)

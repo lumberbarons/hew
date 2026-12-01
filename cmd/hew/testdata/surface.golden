@@ -94,6 +94,7 @@ flag hew list --closed bool
 flag hew list --epic int
 flag hew list --label string
 flag hew list --limit int
+flag hew list --no-epic bool
 flag hew list --state string
 flag hew migrate beads --checkpoint string
 flag hew migrate beads --dry-run bool

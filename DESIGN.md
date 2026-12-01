@@ -271,7 +271,11 @@ obvious from a flag name. The public operation behind each command is in
 - **Reads.** `ready` is open, non-epic, non-idea, triaged issues with zero *open*
   blockers, sorted P0→P4 and oldest first within a priority. `list` hides
   untriaged issues in every state, and `--state` defaults to open — except
-  under `--epic`, where progress means seeing what is done too. `list --bodies`
+  under `--epic`, where progress means seeing what is done too. `list --no-epic`
+  is the complement of the hierarchy: it drops every issue with a parent and
+  every epic, childless ones included, filtering the same snapshot client-side;
+  it keeps the open default, and passing it with `--epic` is a usage error.
+  `list --bodies`
   with `--json` carries every body so dedup over the triaged tracker is one
   call instead of a `show` per candidate. `show <n>` reads an untriaged issue by
   number: the deliberate retrieval path, never gated.
@@ -886,7 +890,7 @@ warnings in [Warnings and findings](#warnings-and-findings).
 |---|---|---|
 | `prime` | `(*tracker.Tracker).Primer(ctx) (tracker.PrimerResult, error)` | section caps, text layout, `--hook-format cursor` JSON wrapper |
 | `ready` | `(*tracker.Tracker).Snapshot(ctx, tracker.SnapshotOptions{}).Ready() []tracker.Issue` | `--limit` truncation, text and NDJSON rendering |
-| `list` | `(*tracker.Tracker).Snapshot(ctx, tracker.SnapshotOptions{States: …})` then `(*tracker.Snapshot).List(tracker.ListFilter) []tracker.Issue` | `--state`/`--epic` default mapping, `--closed` deprecation, `--bodies` rendering |
+| `list` | `(*tracker.Tracker).Snapshot(ctx, tracker.SnapshotOptions{States: …})` then `(*tracker.Snapshot).List(tracker.ListFilter) []tracker.Issue` | `--state`/`--epic` default mapping, `--epic`/`--no-epic` exclusivity wording, `--closed` deprecation, `--bodies` rendering |
 | `show <n>` | `(*tracker.Tracker).Detail(ctx, n) (tracker.IssueDetail, error)` | text annotations and `--json` rendering |
 | `search <terms>` | `(*tracker.Tracker).Search(ctx, tracker.SearchRequest) (tracker.SearchResult, error)` | `--state` mapping onto `SearchRequest.States`, `--limit` truncation, no-triaged-match and truncation wording |
 | `create` | `(*tracker.Tracker).Create(ctx, tracker.CreateRequest) (tracker.CreateResult, error)`; `(*tracker.Tracker).CheckCreate(ctx, tracker.CreateRequest) error` is the same validation and reference reads with no write, so `--edit` refuses a bad flag or reference before the editor opens | title/body/area flags, `--body-file`, `--edit` |

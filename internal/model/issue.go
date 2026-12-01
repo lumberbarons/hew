@@ -383,6 +383,9 @@ type ListFilter struct {
 	Label string
 	// Epic keeps issues whose parent is this epic; zero applies no filter.
 	Epic int
+	// NoEpic keeps issues that belong to no epic: no parent, and not an epic
+	// themselves.
+	NoEpic bool
 }
 
 // List returns the issues that survive the filter, preserving their order.
@@ -399,6 +402,9 @@ func List(issues []Issue, filter ListFilter) []Issue {
 			continue
 		}
 		if filter.Epic > 0 && (issue.Parent == nil || issue.Parent.Number != filter.Epic) {
+			continue
+		}
+		if filter.NoEpic && (issue.Parent != nil || issue.IsEpic()) {
 			continue
 		}
 		out = append(out, issue)

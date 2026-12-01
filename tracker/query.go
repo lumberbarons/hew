@@ -24,12 +24,19 @@ type ListFilter struct {
 	// Epic keeps issues whose parent is this epic. Zero applies no epic
 	// filter.
 	Epic int
+	// NoEpic keeps issues that belong to no epic: those with no parent that
+	// are not epics themselves. It cannot be combined with Epic.
+	NoEpic bool
 }
 
-// Validate reports whether the filter names a type the tracker recognizes. An
-// empty Type is valid. The rejection is an *InvalidInputError naming "type", so
+// Validate reports whether the filter names a type the tracker recognizes and
+// does not ask for both one epic's children and no epic. An empty Type is
+// valid. The rejection is an *InvalidInputError naming "type" or "noEpic", so
 // the CLI and the daemon spell the same rule in their own words.
 func (f ListFilter) Validate() error {
+	if f.NoEpic && f.Epic != 0 {
+		return &InvalidInputError{Field: "noEpic", Reason: "cannot be combined with an epic filter"}
+	}
 	if f.Type == "" || model.IsType(f.Type) {
 		return nil
 	}
@@ -43,7 +50,7 @@ func (f ListFilter) Validate() error {
 func (s *Snapshot) List(filter ListFilter) []Issue {
 	issues := slices.Clone(s.issues)
 	model.SortForList(issues)
-	filtered := model.List(issues, model.ListFilter{Label: filter.Label, Epic: filter.Epic})
+	filtered := model.List(issues, model.ListFilter{Label: filter.Label, Epic: filter.Epic, NoEpic: filter.NoEpic})
 	if filter.Type != "" {
 		filtered = slices.DeleteFunc(filtered, func(issue model.Issue) bool {
 			typ, _ := issue.Type()
