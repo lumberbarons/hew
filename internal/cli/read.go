@@ -167,6 +167,17 @@ func listStates(opts ListOpts) ([]tracker.State, error) {
 	return parseState(state, whenEmpty)
 }
 
+// listInputError spells a rejected list filter in the command's flag names.
+func listInputError(invalid *tracker.InvalidInputError) error {
+	switch invalid.Field {
+	case "type":
+		return usageErr("--type %s", invalid.Reason)
+	case "noEpic":
+		return usageErr("--no-epic and --epic are alternatives; pass only one")
+	}
+	return usageErr("%s", invalid.Reason)
+}
+
 // List shows issues, open by default, filtered by state, label, or epic
 // membership. Untriaged issues are omitted: their titles and bodies are
 // unvetted input, and list is a read an agent can reach without a human in
@@ -178,9 +189,6 @@ func (a *App) List(ctx context.Context, opts ListOpts) error {
 	if err := checkLimit(opts.Limit); err != nil {
 		return err
 	}
-	if opts.NoEpic && opts.Epic != 0 {
-		return usageErr("--no-epic and --epic are alternatives; pass only one")
-	}
 	states, err := listStates(opts)
 	if err != nil {
 		return err
@@ -189,7 +197,7 @@ func (a *App) List(ctx context.Context, opts ListOpts) error {
 	if err := filter.Validate(); err != nil {
 		var invalid *tracker.InvalidInputError
 		if errors.As(err, &invalid) {
-			return usageErr("--type %s", invalid.Reason)
+			return listInputError(invalid)
 		}
 		return err
 	}
