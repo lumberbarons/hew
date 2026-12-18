@@ -16,8 +16,9 @@ For an open PR:
    can push them. If it cannot be updated with available access, report the blocker.
 2. Review, integrate the current base, repair, and verify as the entrypoint describes. Push any
    resulting commits to the PR head branch. Existing review evidence may be a human review,
-   a completed agent review report, or work-epic's review marker; read what it records rather
-   than treating a marker as a waiver for unresolved findings.
+   a completed agent review report, or a review marker left by an automated review-and-fix
+   caller; read what it records rather than treating a marker as a waiver for unresolved
+   findings.
 3. Mark a draft ready once review/repairs and local checks are complete (`gh pr ready <pr>`).
    Some CI and approval rules only run when ready. Wait for CI on the resulting full head SHA.
    Inspect both all reported checks and required-check state; no checks reported is unknown,

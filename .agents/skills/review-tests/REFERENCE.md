@@ -11,26 +11,43 @@ This reference shows the expected format and level of detail for a tests review 
 Tests Review for tests/order
 
 3 files reviewed, 4 issues found (1 P1, 2 P2, 1 P3).
+Method: static read, no coverage tool run; mutation check confirmed 3 findings and dropped 1; tests/order/testdata/ skipped as fixtures.
 
 ### 1. [P1] Shared mutable state between test cases
 **Location:** tests/order/service_test.go:34
 
-A package-level `testDB` variable is opened in TestMain and reused across all tests without resetting state. Tests pass individually but fail when run together because earlier tests leave rows that affect later assertions. Use per-test setup with t.Cleanup to guarantee isolation.
+A package-level `testDB` variable is opened in TestMain and reused across all tests without resetting state. TestCancelOrder passes alone but fails after TestPlaceOrder, which leaves an order row that CancelOrder's "no open orders" assertion counts.
+
+**Fix:** Replace the package-level `testDB` with a per-test database built in a `newTestDB(t)` helper that registers its teardown with `t.Cleanup`.
+
+**Done when:** service_test.go has no package-level mutable state, and `go test -run 'TestPlaceOrder|TestCancelOrder' ./tests/order` passes in either order.
 
 ### 2. [P2] Assertion checks error only, ignores result
 **Location:** tests/order/service_test.go:78
 
-TestPlaceOrder calls PlaceOrder and asserts `err == nil` but never inspects the returned order. The test claims to verify order placement, but if PlaceOrder were changed to `return Order{}, nil` (silently returning a zero-value order), this test would still incorrectly pass — the central contract is unverified. Assert on expected fields (ID, total, status) to catch real regressions.
+TestPlaceOrder calls PlaceOrder and asserts `err == nil` but never inspects the returned order. The test claims to verify order placement, but if PlaceOrder were changed to `return Order{}, nil`, this test would still incorrectly pass — the central contract is unverified. Confirmed by mutation: `return Order{}, nil`.
+
+**Fix:** Assert on the returned order's ID, total and status against the values the request implies.
+
+**Done when:** TestPlaceOrder compares the returned order's ID, total and status with expected values, and fails when PlaceOrder returns a zero-value Order.
 
 ### 3. [P2] Test name doesn't communicate intent
 **Location:** tests/order/handler_test.go:12
 
-"TestHandler" gives no indication of what scenario is being verified. When this test fails in CI, the developer must read the test body to understand what broke. Rename to TestCheckout_AppliesVolumeDiscount to make failures self-describing.
+"TestHandler" gives no indication of what scenario is being verified. When this test fails in CI, the developer must read the test body to understand what broke.
+
+**Fix:** Rename to TestCheckout_AppliesVolumeDiscount.
+
+**Done when:** No test in handler_test.go is named TestHandler, and the renamed test's name states the scenario it asserts.
 
 ### 4. [P3] Missing edge case for duplicate order
 **Location:** tests/order/repo_test.go:55
 
-Only the happy path (create new order) is tested. There is no test for what happens when an order with the same ID already exists. Add a test that inserts a duplicate and asserts the expected conflict error.
+Only the happy path (create new order) is tested. If Create stopped rejecting an existing ID, nothing would fail.
+
+**Fix:** Add a case that creates an order, creates a second with the same ID, and asserts `ErrConflict`.
+
+**Done when:** repo_test.go has a test that inserts a duplicate order ID and asserts `errors.Is(err, ErrConflict)`.
 ---
 ```
 
@@ -38,42 +55,25 @@ Only the happy path (create new order) is tested. There is no test for what happ
 
 ## Format Rules
 
-### Findings use H3 headers with priority tag, Location, and explanation
-
-```
-### 1. [P1] Shared mutable state between test cases
-**Location:** tests/order/service_test.go:34
-
-Explanation of the test quality problem and rationale for the fix.
-```
-
-### Only show issues found — no passing rows
-
-Do not include items that passed review. Start with "N files reviewed, M issues found (severity breakdown)."
-
-### No tables
-
-Do not include summary tables or issue tables. Findings are the only output.
-
-### Truncation footer when the cap kicks in
-
-When findings exceed the reporting cap (see SKILL.md → Reporting Cap), end the report with a single-line footer:
-
-```
-Note: 7 additional findings omitted (4 P2, 3 P3) — re-run after addressing these to surface what remains.
-```
-
-The footer is omitted when all findings fit under the cap. The header count reflects the *reported* findings; the footer count reflects the *omitted* tail.
+- Each finding is an H3 header with its priority, then **Location:**, the explanation, **Fix:**
+  and **Done when:**, as in the example.
+- Start with `N files reviewed, M issues found (severity breakdown).` The count is the *reported*
+  findings; list no passing items and no tables.
+- One `Method:` line follows, on every report including a clean one: how the tests were read
+  (static, or a named coverage tool's output); the mutation check's outcome — confirmed, dropped,
+  and unchecked with the reason ("2 unchecked: need a database"); and in-scope paths not reviewed
+  as tests, summarised by directory. A dropped finding appears only as a count there.
+- When the cap in SKILL.md → "Collapse patterns, then cap at ten" cuts findings, end with the
+  footer it gives, for example
+  `Note: 7 additional findings omitted (4 P2, 3 P3) — re-run after addressing these to surface what remains.`
 
 ---
 
 ## Pattern slugs
 
-The `pattern` field of a findings file (see [FINDINGS.md](FINDINGS.md)) names a finding's
-root cause. Consumers use it as part of a finding's identity across runs, so it has to be stable
-between them — a slug that drifts from one phrasing to another reads as a new finding and gets
-filed twice. Pick from this list; use `other-<slug>` when nothing fits, and treat a recurring
-`other-` slug as a sign this list needs extending.
+Take a findings file's `pattern` (see [FINDINGS.md](FINDINGS.md)) from this list, so the same
+root cause keeps the same slug between runs. Use `other-<slug>` when nothing fits; a recurring
+`other-` slug means this list needs extending.
 
 ```
 dead-expectation

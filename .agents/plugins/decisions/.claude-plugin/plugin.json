@@ -1,0 +1,8 @@
+{
+  "name": "decisions",
+  "description": "Skills for setting priorities, researching, deciding, and enforcing: create-principles writes the project's ranked priorities, trust model, accepted risks and non-goals that ADRs, specs and reviews weigh their drivers against, create-research records a question investigated with per-finding confidence and cited sources, create-adr writes a proposed Architectural Decision Record (ADR) in MADR format that cites the research it rests on and sharpens a proposed one with a short interview, approve-adr reviews it on substance and accepts it as standalone, append-only policy, and review-policy checks code changes against accepted ADRs.",
+  "version": "3.1.0",
+  "author": {
+    "name": "lumberbarons"
+  }
+}

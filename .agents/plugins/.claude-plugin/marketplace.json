@@ -1,0 +1,24 @@
+{
+  "name": "apm-p-34626ca2",
+  "owner": {
+    "name": "APM"
+  },
+  "plugins": [
+    {
+      "name": "critique",
+      "source": "./critique"
+    },
+    {
+      "name": "decisions",
+      "source": "./decisions"
+    },
+    {
+      "name": "hew",
+      "source": "./hew"
+    },
+    {
+      "name": "lightspec",
+      "source": "./lightspec"
+    }
+  ]
+}

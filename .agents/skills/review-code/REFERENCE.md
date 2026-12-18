@@ -75,76 +75,34 @@ dispatches to `h.handleCheckout`.
 
 ## Format Rules
 
-### Start with a count line
+- Each finding is an H3 header with its priority and lens tag (`[design]` or `[correctness]`),
+  then **Location:**, the explanation, **Fix:** and **Done when:**, as in the example. A merged
+  finding carries the tag of the lens whose explanation survived.
+- Start with `N files reviewed, M issues found (severity breakdown).` The count is the *reported*
+  findings; list no passing items and no tables.
+- On code that holds up, the verdict SKILL.md asks for replaces the findings:
 
-`N files reviewed, M issues found (severity breakdown).` The header count reflects the
-*reported* findings.
+  ```
+  Code Review for pricing/
 
-### Findings use H3 headers with a priority and lens tag, then Location, Fix, and Done when
+  4 files reviewed, 0 issues found.
 
-```
-### 1. [P2][design] Short statement of the design problem
-**Location:** src/order/service.go:87
+  The design holds up and no failing trace turned up. Rates are injected through a protocol
+  rather than fetched, so the conversion logic is testable without a network; each module has
+  one job; and the error hierarchy gives callers a single type to branch on with the offending
+  value attached. Nothing here rises to a finding.
+  ```
 
-Explanation naming the change this design would break — or, for a
-`[correctness]` finding, the input or state that fails and the wrong result.
-
-**Fix:** Concrete prescription — for API issues, the exact signature.
-
-**Done when:** A criterion checkable by reading the diff.
-```
-
-The lens tag is `design` or `correctness`. A merged finding carries the tag of the lens whose
-explanation survived.
-
-### Only show issues found — no passing rows
-
-Do not list items that passed review. The one exception is the verdict below: on code
-that holds up, a sentence or two saying so is not a passing row, it is the finding-free
-result stated plainly.
-
-### When the code is sound
-
-A near-empty report still needs a verdict, or the reader cannot tell a careful review
-from a cursory one:
-
-```
-Code Review for pricing/
-
-4 files reviewed, 0 issues found.
-
-The design holds up and no failing trace turned up. Rates are injected through a protocol
-rather than fetched, so the conversion logic is testable without a network; each module has
-one job; and the error hierarchy gives callers a single type to branch on with the offending
-value attached. Nothing here rises to a finding.
-```
-
-With `--lens`, limit the verdict to the selected lens; do not claim the excluded review ran.
-
-### No tables
-
-Do not include summary tables or issue tables. Findings are the only output.
-
-### Truncation footer when the cap kicks in
-
-When findings exceed the reporting cap (see SKILL.md), end with a single-line footer:
-
-```
-Note: 7 additional findings omitted (4 P2, 3 P3) — re-run after addressing these to surface what remains.
-```
-
-The footer is omitted when all findings fit under the cap. The footer count reflects the
-*omitted* tail.
+- When the cap in SKILL.md cuts findings, end with the footer it gives, for example
+  `Note: 7 additional findings omitted (4 P2, 3 P3) — re-run after addressing these to surface what remains.`
 
 ---
 
 ## Pattern slugs
 
-The `pattern` field of a findings file (see [FINDINGS.md](FINDINGS.md)) names a finding's
-root cause. Consumers use it as part of a finding's identity across runs, so it has to be stable
-between them — a slug that drifts from one phrasing to another reads as a new finding and gets
-filed twice. Pick from this list; use `other-<slug>` when nothing fits, and treat a recurring
-`other-` slug as a sign this list needs extending.
+Take a findings file's `pattern` (see [FINDINGS.md](FINDINGS.md)) from this list, so the same
+root cause keeps the same slug between runs. Use `other-<slug>` when nothing fits; a recurring
+`other-` slug means this list needs extending.
 
 ```
 api-design
@@ -162,6 +120,5 @@ unsafe-state-transition
 untestable-seam
 ```
 
-When the two lenses report one root cause and are merged into a single finding, choose the
-slug from that root cause, independently of the lens tag or the phrasing retained. Changing
-the explanation must not change the finding's identity.
+A merged finding takes its slug from the root cause, not from the lens tag or the phrasing
+retained.

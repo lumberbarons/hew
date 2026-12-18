@@ -1,0 +1,8 @@
+{
+  "name": "critique",
+  "description": "Review skills for code, tests, and documentation. Finds code design and correctness, coverage, and doc-structure issues that linters miss.",
+  "version": "6.4.0",
+  "author": {
+    "name": "lumberbarons"
+  }
+}

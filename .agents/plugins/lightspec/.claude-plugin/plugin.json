@@ -1,0 +1,8 @@
+{
+  "name": "lightspec",
+  "description": "Skills for the lightspec spec pipeline: draft a feature spec into specs/NNN-slug/spec.md in a script-enforced format and revise a Draft through a short interview, approve it on substance, and convert an accepted spec into a hew epic with one child issue per work item. research → ADR → spec → approve → tracker.",
+  "version": "3.3.0",
+  "author": {
+    "name": "lumberbarons"
+  }
+}

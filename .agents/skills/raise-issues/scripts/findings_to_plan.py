@@ -21,8 +21,8 @@ Per finding, the emitted plan line carries:
                 `review-key: <skill>/<pattern>/<scope>` and, when the finding
                 was raised against a PR review, `review-of: #<n>`, and, when
                 the finding carries `fixedIn`, `fixed-in: <sha>` — all bare,
-                all grep targets (pr_state.py greps `review-of:`, the pump
-                closes issues carrying `fixed-in:`)
+                all grep targets (automated callers attribute findings by
+                `review-of:` and close issues carrying `fixed-in:`)
   problem       the explanation
   fix           the fix
   done-when     [done_when] as a one-item checklist
@@ -31,8 +31,7 @@ Scope is derived mechanically per raise-issues: the deepest directory
 containing every file in `files`, or the single file itself.
 
 A finding is skipped (and counted on stderr) when it lacks priority, files,
-fix, or pattern — the pump files from critique findings files, which always
-carry a pattern; hand-written lists go through the raise-issues agent instead.
+fix, or pattern — critique findings files always carry a pattern; hand-written lists go through the raise-issues agent instead.
 `--at-or-above P2` also skips findings less severe than P2 (P3, P4), for
 callers that relay those elsewhere rather than track them.
 `skill` is required for every finding — the file is rejected without it. A finding may carry its
@@ -198,7 +197,7 @@ def main():
 
     lines, skipped = [], 0
     for finding in data.get("findings") or []:
-        # a finding's own `skill` wins: the work-epic reviewer merges a second lens into one file
+        # a finding's own `skill` wins, so one file can hold findings from two lenses
         converted = dict(finding, skill=finding.get("skill") or data["skill"])
         line, reason = convert(
             converted, opts["parent"], opts["reviewed_issue"], opts["reviewed_pr"],

@@ -56,22 +56,16 @@ The key is what makes a second run recognise its own earlier work:
 review-key: <skill>/<pattern>/<scope>
 ```
 
-- **`skill`** — `tests`, `docs`, `code`, or `portability`. Normalize the legacy
-  `skills` identity to `portability` for new keys; the dedup step also searches legacy keys.
-  `o11y` belongs to a retired review: pass it through unchanged for old findings files and
-  match existing `o11y/` keys, but no current review emits it.
+- **`skill`** — `tests`, `docs`, `code`, or `portability` (legacy aliases in REFERENCE.md).
 - **`pattern`** — comes from the review itself when the findings file carries one, and must be
   passed through unchanged; re-spelling a slug here orphans every issue already filed under the
   original. Only when a finding arrives without one, pick from the vocabulary in the relevant
   review skill's `REFERENCE.md`.
 - **`scope`** — **derive this mechanically**: the deepest directory that contains every
   affected file, or the file path itself when there is exactly one. Do not choose it by
-  judgement. Two runs that anchor the same finding at `internal/http` and
-  `internal/http/handler` file it twice, and that single inconsistency is what turns a loop
-  into a duplicate factory.
+  judgement; two runs anchoring one finding at different depths file it twice.
 
-Severity is deliberately **not** part of the key. It legitimately moves between runs — after a
-recalibration or a pattern collapse — and identity has to survive that.
+Severity is **not** part of the key: it moves between runs, and identity has to survive that.
 
 ## Step 3 — Deduplicate
 
@@ -79,12 +73,9 @@ Follow the read order the primer prescribes rather than inventing one — `hew s
 `hew list --json --bodies --state all` when exhaustiveness matters, and `hew show <n>` only to
 read a candidate those surfaced. Search on the key itself: `hew search "review-key: <key>"`.
 
-For portability findings, search both `hew search "review-key: portability/<pattern>/<scope>"`
-and `hew search "review-key: skills/<pattern>/<scope>"`. This applies to conversation reports
-and converter-produced plans, including old plans that still use `skills/`. Treat a match under
-either prefix by the same table below. When refreshing an existing issue, preserve its stored
-review key. Before applying a surviving old plan, normalize its new-issue key to `portability/`.
-Do not bulk-rewrite stored keys or treat an identity spelling change as a regression.
+For portability findings, search both the `portability/` and legacy `skills/` spellings and
+treat a match under either alike (REFERENCE.md); preserve stored keys and never treat the
+spelling change as a regression.
 
 **The key finds candidates; it does not decide identity.** Many findings in one package
 legitimately share a skill, pattern and directory, so a key hit is a lead, not a verdict. A hit
@@ -99,9 +90,9 @@ is *this finding, already filed* only when all three hold:
    under review itself — so it does not suppress a finding about the fix. Without a review
    target (a review of product code), ignore `review-of:`.
 
-Test 3 is what stops a review spiral from deduplicating onto itself: a finding about the fix for
-#n shares the key of the finding #n fixed, and only `review-of:` tells them apart. It compares
-the issue, not the PR, so a retry PR for the same issue still matches.
+Test 3 matters because a finding about the fix for #n shares the key of the finding #n fixed;
+only `review-of:` tells them apart. It compares the issue, not the PR, so a retry PR still
+matches.
 
 When no hit passes all three, file the finding. Several old issues sharing one key are not a
 reason to stop and ask — compare their bodies and file if none describes this finding. For
@@ -117,25 +108,22 @@ It prints one object per plan line: `candidates` (read these; `same_paths` says 
 affected paths are unchanged) and `other_generation` (same key, different review target — never
 a reason to skip). It never queries hew.
 
-The part to hold on to is `--state all`. Every step of that order spans closed issues as well as
-open ones, and that is load-bearing rather than incidental: a dedup pass reading only open issues
-re-files every finding the moment its fix merges, which is the failure this whole scheme exists
-to prevent.
+Always read with `--state all`: a dedup pass over open issues only re-files every finding the
+moment its fix merges.
 
 Then act on what came back:
 
 | Match | Action |
 |---|---|
 | Open issue, same finding | Already tracked — skip. If the scope widened (more files now affected), refresh the body with `hew set <n> --body-file <f>` rather than filing a second issue. |
-| Closed as completed, same finding | The pattern came back. File a new issue with `--discovered-from <n>` — this is a regression, and it is the most valuable thing the key buys you. |
-| Closed as not-planned or duplicate | Suppress permanently. Re-filing something a human explicitly declined is the fastest way to get this pipeline muted. |
+| Closed as completed, same finding | A regression. File a new issue with `--discovered-from <n>`. |
+| Closed as not-planned or duplicate | Suppress permanently — a human declined it. |
 | No matching issue | Before filing, check the open review issues for the same problem under a different slug, and reuse the existing issue if you find one. This is the backstop for vocabulary drift. |
 
 ## Step 4 — Map onto hew fields
 
-- **Priority maps straight across**: P1→`P1`, P2→`P2`, P3→`P3`, P4→`P4`. **Never assign P0.**
-  It stays reserved for a human declaring an emergency, which is also what hew's own CI triage
-  agent does.
+- **Priority maps straight across**: P1→`P1`, P2→`P2`, P3→`P3`, P4→`P4`. **Never assign P0**;
+  it is reserved for a human declaring an emergency.
 - **Type**: `bug` for something broken or wrong; `task` for something missing — an absent test,
   an uncovered error path, a missing prerequisite section.
 - **Body sections**: `where` ← the location list, then a blank line, then the `review-key:` line.
@@ -145,21 +133,14 @@ Then act on what came back:
 The key lives in `where` because hew renders bodies as-is, which keeps it greppable by both
 `hew search` and `hew list --bodies` without needing a field the tracker does not have.
 
-**Write code-shaped text as code spans.** Paths, symbols, flags, commands, and error strings all
-go in backticks — `` `internal/http/middleware/logging.go:13` ``, `` `r.Header` ``,
-`` `fmt.Errorf("...: %w", err)` ``. Wrap the whole command rather than the flag inside it. An issue
-body is read by a human in a browser, where slashes, dots and double dashes in proportional prose
-dissolve into the sentence around them.
-
-**The `review-key:` line is the exception — leave it bare.** It is an identity token that
-`hew search` matches as a substring, not prose anyone reads, and its format is load-bearing:
-re-rendering it orphans every issue already filed under the old spelling. Accept the warning on
-that line.
+**Leave the `review-key:` line bare**, never in a code span: `hew search` matches it as a
+substring, and re-rendering it orphans every issue filed under the old spelling. Accept the
+warning on that line.
 
 ## Step 5 — Write a plan, then apply it
 
-When the input is a findings *file* — the unattended case, and the one pump-driven filing
-uses — produce the plan with the converter rather than by hand:
+When the input is a findings *file* — the unattended case — produce the plan with the converter
+rather than by hand:
 
 ```bash
 uv run --no-project <this skill's directory>/scripts/findings_to_plan.py <findings.json> \
@@ -167,7 +148,7 @@ uv run --no-project <this skill's directory>/scripts/findings_to_plan.py <findin
 ```
 
 It derives the review keys and scopes mechanically, emits the plan shape below, stamps
-`review-of: #<n>` (the marker downstream merge-pass tooling greps for), and skips malformed
+`review-of: #<n>` (a marker automated callers grep for), and skips malformed
 findings with a count. Deduplication stays yours — run Step 3 against the emitted plan
 (`dedup_candidates.py` narrows the candidates) and delete suppressed lines before applying.
 
@@ -178,9 +159,8 @@ hew apply findings-plan.jsonl --dry-run    # always first
 hew apply findings-plan.jsonl
 ```
 
-Use a plan rather than a loop of `hew create` calls: creation is checkpointed to a state file as
-it happens, so a run that dies halfway resumes without creating duplicates. That property is the
-whole reason this is safe to run on a schedule.
+Use a plan rather than a loop of `hew create` calls: `hew apply` checkpoints creation, so a run
+that dies halfway resumes without duplicates.
 
 Show the plan and confirm before applying, unless `--dry-run` or `--non-interactive` is set.
 

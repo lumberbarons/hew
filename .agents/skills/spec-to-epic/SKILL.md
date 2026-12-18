@@ -25,11 +25,9 @@ spec written in the older Tasks format.
 run `gh auth login`. Run from a checkout of the target repository; `--repo
 owner/name` overrides detection.
 
-Confirm which repository that detection landed on before the real (non-dry-run)
-apply in Step 5 — `git remote -v`, or just read the repo name back out of
-`hew search`'s or `hew apply --dry-run`'s own output. Step 5's dry run is
-cheap to re-run; a real `hew apply` against the wrong repository is not
-something this skill can undo.
+Confirm which repository that detection landed on before the real apply in
+Step 5 (the dry run names it): a real `hew apply` against the wrong repository
+cannot be undone here.
 
 ## Step 1 — Resolve and gate the spec
 
@@ -44,26 +42,17 @@ uv run --no-project "$LIGHTSPEC" check specs/NNN-slug/spec.md
 uv run --no-project "$LIGHTSPEC" status specs/NNN-slug/spec.md
 ```
 
-If `check` does not print `ok`, stop and report its failures before building a
-filing plan. This gate works even when draft-spec and approve-spec are not
-installed; no sibling skill directory is needed.
+If `check` does not print `ok`, stop and report its failures.
 
-**Only `Accepted` is fileable.** A `Draft` spec has not been reviewed — filing
-its issues is a quiet way of building from something nobody signed off on,
-which is exactly what approve-spec's gate exists to prevent one step
-upstream. Stop and say the spec needs approve-spec first, rather than
-filing anyway because the content looks reasonable.
+**Only `Accepted` is fileable.** For a `Draft` spec, stop and say it needs
+approve-spec first, however reasonable the content looks.
 
-If the file doesn't parse as a lightspec spec at all, that's a
-different problem: this skill only knows the draft-spec/approve-spec shape,
-and a spec written some other way needs its own mapping before this skill
-can help. Say so rather than improvising one.
+A file that is not a lightspec spec at all needs its own mapping; say so rather
+than improvising one.
 
 ## Step 2 — Check for an existing epic first
 
-Filing the same spec twice produces two epics nobody merges and a tracker
-that no longer agrees with itself about which one is current. Before writing
-anything:
+Filing the same spec twice leaves two competing epics. Before writing anything:
 
 ```bash
 hew search "<spec path, e.g. specs/001-deterministic-retirement-engine/spec.md>"
@@ -74,11 +63,9 @@ epic's Where. Match an epic among the results. Widen to
 `hew list --json --bodies --state all` if the search comes back empty and you
 have reason to think an epic exists anyway (a closed one, say).
 
-**Found one:** stop. Report the existing epic and its child count rather than
-filing a second tree. If the spec has grown new work items since that epic was
-filed — the spec was edited and re-accepted — that's a reconciliation the
-user should ask for explicitly (new children off the existing epic), not
-something to infer and do silently here.
+**Found one:** stop and report the existing epic and its child count. Adding
+children for work items the spec gained since then is a reconciliation the user
+asks for explicitly, not something to do here unasked.
 
 **Found nothing:** proceed to Step 3.
 
@@ -120,9 +107,8 @@ Then:
 hew apply plan.jsonl
 ```
 
-`hew apply` checkpoints creation as it happens, so a run that dies partway
-resumes without duplicating anything already filed — the same property
-`raise-issues` leans on for the same reason.
+`hew apply` checkpoints creation, so a run that dies partway resumes without
+duplicating what it already filed.
 
 ## Step 6 — Report
 
