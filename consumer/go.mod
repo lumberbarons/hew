@@ -4,7 +4,7 @@
 // which is the minimum toolchain a consumer is promised.
 module github.com/lumberbarons/hew/consumer
 
-go 1.26.11
+go 1.26.12
 
 require github.com/lumberbarons/hew v0.0.0
 

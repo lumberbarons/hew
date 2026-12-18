@@ -5,7 +5,7 @@
 // go directive must match the root's.
 module github.com/lumberbarons/hew/daemon
 
-go 1.26.11
+go 1.26.12
 
 require github.com/lumberbarons/hew v0.0.0
 
