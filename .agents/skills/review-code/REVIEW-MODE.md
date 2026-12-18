@@ -32,21 +32,13 @@ Replace `branch` with the scope above. Add `--fix` for an explicit request to fi
 "and fix"), or `--report-only` for "don't fix"/"report only". Conflicting explicit instructions
 are ambiguous: use report-only unless clarified. A caller that specifies its own later
 repair/commit/report phase owns that phase: pass `--report-only` for this skill invocation
-and return the original findings for the caller to handle. This preserves existing automated
-review-and-fix workflows without performing repairs twice.
+and return the original findings for the caller to handle, so repairs are not made twice.
 
-The script emits JSON with `mode` (`report` or `fix`), `reason`, `scope` and `automatic`.
-Explicit intent overrides defaults. Otherwise only `branch` can fix, and all these must hold:
-
-- The current branch has a nonempty `feat/`, `fix/` or `chore/` prefix and is not the default.
-- The default branch is recorded by origin HEAD, or a local-only repo has exactly one of
-  `main` and `master`. A remote without recorded default metadata is uncertain.
-- The working tree has no staged, unstaged or untracked changes.
-- There is one merge base and a nonempty added/modified-file diff against that default.
-
-All other cases report only. `--json` and `--non-interactive` do not authorize fixes or change
-the selected mode. If the script fails, its output cannot be read, or Git state is uncertain,
-report only. State the chosen mode and reason in one short sentence before reviewing.
+The script emits JSON with `mode` (`report` or `fix`), `reason`, `scope` and `automatic`;
+use its `mode`. Without explicit intent it allows automatic fixing only for a clean,
+clearly identified local development-branch change. `--json` and `--non-interactive` do not
+authorize fixes or change the selected mode. If the script fails or its output cannot be
+read, report only. State the chosen mode and reason in one short sentence before reviewing.
 
 For automatic fixing, retain the script's `root`, `branch`, `head`, `base` and `base_commit`.
 Immediately before repair, rerun it: it must still allow automatic fixing and those fields

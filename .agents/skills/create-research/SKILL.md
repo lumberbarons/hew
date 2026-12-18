@@ -11,19 +11,14 @@ what was found and how far to trust each finding, what is still unknown, and whe
 the answer stops being true. A script owns the format so every research document
 comes out identical; you supply the investigation and the judgment.
 
-This is the first step of **research → ADR → spec**. Research establishes what is
-true. An ADR then records what was decided given that, and a spec says what to build.
-Keeping the three apart matters: a research document that quietly makes the decision
-hides the choice from the person who should make it, and a decision with no research
-behind it gets re-litigated by the next agent who wonders why.
+This is the first step of **research → ADR → spec**: research establishes what is true,
+an ADR records what was decided given that, and a spec says what to build. A research
+document that quietly makes the decision hides the choice from the person who should make
+it.
 
-Research is the **upstream** document: ADRs and specs cite it, and it does not depend on
-them. The links still run both ways where both ends are stable. An ADR cites the research
-that informed it, and `approve-adr` adds that ADR's id to the research document's
-`related` once the ADR is accepted, so a reader of either can find the other. Specs are different: they get
-renamed, split and archived, so a spec cites research from its own side and research never
-links to one. Do not guess at a consumer when you write — an ADR id appears in `related`
-once that ADR exists.
+ADRs and specs cite research; research never links a spec. An accepted ADR's id is added
+to the research document's `related` by `approve-adr`, so do not guess at consumers when
+you write.
 
 ## The script
 
@@ -34,9 +29,7 @@ directory and reuse it through the steps below:
 RESEARCH="<this skill's directory>/scripts/research.py"
 ```
 
-A hardcoded `.claude/skills/...` path works only while the skill lives in a repo
-checkout, and breaks once it is installed elsewhere or shipped in a plugin. The script
-is stdlib only and needs no virtualenv; run it with `uv run --no-project "$RESEARCH" ...`.
+It is stdlib only; run it with `uv run --no-project "$RESEARCH" ...`.
 
 ## 1. Decide whether this is research
 
@@ -88,16 +81,11 @@ The counts are only starting slots. Add or delete finding and source blocks as t
 demands; the checker needs the numbering contiguous (`F1, F2, F3`; `S1, S2, S3`), not
 any particular count.
 
-## 4. Investigate, writing as you go
+## 4. Investigate
 
-Work the question with whatever is available — read the code and its history, read
-documentation, search the web if you can, run an experiment. Record each source in
-`## Sources` the moment you use it, with the date you accessed it, rather than
-reconstructing the list at the end. Sources decay and move, and "accessed" is what lets
-a later reader decide how much to trust a link.
-
-Be honest about where a claim comes from, because the whole value of this document is
-that someone can tell what was seen from what was assumed:
+Work the question with whatever is available: the code and its history, documentation,
+the web, an experiment. Record each source with the date you accessed it. The value of
+this document is that a reader can tell what was seen from what was assumed:
 
 - A source is something you actually opened or ran. A fact you remember is not a source;
   if it matters, go and find the page, and if you cannot reach one, say so in Method and
@@ -113,18 +101,6 @@ that someone can tell what was seen from what was assumed:
 Replace every `<FILL: ...>` marker; the marker text is the instruction for that slot.
 `reference/example-research.md` is a filled document written to be imitated.
 
-| Section | What belongs there |
-|---|---|
-| Research Question | One question, answerable by looking. Keep the one you were given unless you narrowed it in step 1. |
-| Context | What prompted it and what turns on the answer — without forecasting the ADRs or specs that will build on it. |
-| Scope | What was investigated, and what a reader might assume was covered and was not. |
-| Method | What was read, searched, run — and what was deliberately skipped. Enough to repeat it. |
-| Findings | One claim each, `### F1 — claim (confidence: High)`, with the evidence and `[S1]`-style citations. |
-| Open Questions | What you could not settle. `- None` only if that is true. |
-| Conclusions | What the evidence supports and what it does not. A recommendation is fine; a decision is not. |
-| Sources | `- S1 — [title](url or repo path) — primary / secondary / experiment / codebase — accessed 2026-03-10`. |
-| Revisit When | What would make this stale: a version, a scale, a policy change. |
-
 **Confidence is a promise about how far to lean on a finding.** `High` is directly
 observed or stated by the authoritative source, and you would expect a rerun to agree.
 `Medium` rests on one source, or on observation plus a reasonable inference. `Low` is
@@ -132,14 +108,9 @@ inference, a secondary source, or something you could not verify. When a finding
 observation and inference, say which part is which in the text — and give it the
 confidence of the weaker part. Calling everything `High` makes the scale useless.
 
-**Findings are claims, not topics.** "F2 — A failover kills the cursor and the export
-fails" can be wrong; "F2 — Failover behaviour" cannot, so it tells the reader nothing.
-Order findings so the ones that answer the question come first.
-
-**Conclusions stop at the evidence.** Say what follows from the findings and how
-confident the whole picture is. When the honest answer is "it depends" or "we could not
-tell", write that, and put the missing piece in Open Questions. Where a choice has to be
-made between options, name that and leave the choice to an ADR.
+**Findings are claims, not topics** — "a failover kills the cursor", not "failover
+behaviour". **Conclusions stop at the evidence**: "we could not tell" is an answer, with
+the missing piece in Open Questions, and a choice between options is left to an ADR.
 
 ## 6. Check
 
@@ -152,12 +123,8 @@ uv run --no-project "$RESEARCH" check docs/research/0003-nightly-export-failover
 Fix what it reports and run it again until it prints `ok`. Never report the document
 finished while the check fails.
 
-The checker sees shape: sections present and ordered, every finding carrying a confidence
-and citing a source that exists, every listed source cited by something, dates real,
-repository paths resolving. It cannot tell whether a citation supports the claim next to
-it, or whether a confidence is earned. Re-read the Findings once with the checker green
-and ask of each: does the cited source actually say this, and would I stake the stated
-confidence on it?
+The checker sees shape, not whether a citation supports its claim or a confidence is
+earned; that judgment stays yours.
 
 ## 7. Report
 

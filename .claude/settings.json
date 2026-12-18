@@ -10,5 +10,19 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "apm-p-34626ca2": {
+      "source": {
+        "source": "directory",
+        "path": "./.agents/plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "critique@apm-p-34626ca2": true,
+    "decisions@apm-p-34626ca2": true,
+    "hew@apm-p-34626ca2": true,
+    "lightspec@apm-p-34626ca2": true
   }
 }

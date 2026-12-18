@@ -27,62 +27,39 @@ flags before resolving that target.
 
 ## Mode and target
 
-Follow [REVIEW-MODE.md](REVIEW-MODE.md) before discovering scope or writing output. Run this
-skill's `scripts/review-mode.py` with the resolved scope and explicit intent. Only a clean,
-clearly identified local development-branch change review fixes automatically; PR targets,
-general audits and uncertain cases report only. Explicit intent overrides those defaults.
-The review subagent stays read-only; the calling agent handles the bounded repair and
-verification phase when the selected mode permits it, and commits the verified repairs when
-the mode is automatic.
+Decide the mode with [REVIEW-MODE.md](REVIEW-MODE.md) before discovering scope or writing
+output. The review itself stays read-only; any repair follows that file.
 
 ## Scope
 
-Determine the review scope before discovering files. The discovery script ships in this skill's own `scripts/` directory — resolve it against this skill's directory rather than hardcoding an install path, which only holds for one harness's layout:
-
-For a PR target, use the PR's base/head diff as described in `REVIEW-MODE.md` instead of
-passing the PR to the path-discovery script below.
+For a PR target, review the PR's base/head diff as `REVIEW-MODE.md` describes. Otherwise run
+the discovery script in this skill's own `scripts/` directory, with the path if one was given,
+or with no argument to scope to the current branch's changes against the default branch:
 
 ```bash
-DISCOVER="<this skill's directory>/scripts/discover-files.sh"
+bash "<this skill's directory>/scripts/discover-files.sh" [<path>]
 ```
 
-- If a path was given, treat it as a path (file or directory) and run:
-  ```bash
-  bash "$DISCOVER" <path>
-  ```
-- If no path was given, scope to files added or modified on the current branch relative to the default branch:
-  ```bash
-  bash "$DISCOVER"
-  ```
+- **0 with output** — review the listed paths, filtered to test files. Keep the production
+  sources in view too: a gap is only visible against the code nothing tests.
+- **0 with empty output** — nothing is in scope. Interactively, ask which path to review;
+  under `--non-interactive`, report `no_scope` and stop.
+- **non-zero** — relay the script's stderr message, then ask which path to review, or under
+  `--non-interactive` report `error` with the message and stop.
 
-Handle the script's exit codes:
-- **0 with output** — review the listed paths.
-- **0 with empty output** — nothing is in scope. Interactively, say so and ask which path to review; under `--non-interactive`, report `no_scope` and stop.
-- **non-zero** — the script explains itself on stderr (path not found, not a git repo, on the default branch with no path, detached HEAD, or default branch indeterminate). Relay that message, then ask which path to review, or under `--non-interactive` report `error` with the message and stop.
+Say which of these happened in the report and in the findings file's `status`.
 
-A review that ran and found nothing, and a review that never ran, both end with zero findings and mean opposite things — so say which happened, in the report and in the findings file's `status`. A caller that cannot tell them apart reports a broken pipeline as a clean codebase.
-
-The script returns paths language-blind. Filter to test files; keep the production sources in view too, since a gap is only visible against the code nothing tests.
-
-Delegate by default, choosing the review shape from the user's intent:
-
-- **Branch or focused change review** — use one subagent for the whole change. Give it the
-  complete diff in scope and access to production sources and related tests so it can assess
-  coverage and interactions across files. Do not split the change among reviewers, including
-  through further delegation.
-- **Exploratory audit** — when looking for existing issues across a test suite or directory,
-  multiple subagents may review independent subsystems. Divide by coherent responsibility,
-  not arbitrary file counts, and merge their findings before collapsing patterns.
-
-A path selects scope, not review mode: reviewing a change within a directory still uses one
-reviewer. Give every reviewer the severity rules below and the falsifiability requirement.
-Review in this session only when `--inline` was given or the harness cannot delegate. Keep
-delegated reviews to static reading: use available file-reading/search tools, including terminal
-commands when needed, but do not execute project code.
+Delegate by default; review in this session only with `--inline` or when the harness cannot
+delegate. A branch or focused change review goes to one reviewer with the complete diff, the
+production sources and the related tests — do not split it among reviewers, even when a path
+narrowed the scope. An exploratory audit of a suite may split among reviewers by coherent
+subsystem; merge their findings before collapsing patterns. Give every reviewer the severity
+rules and the falsifiability requirement below. Reviewers read statically and do not execute
+project code.
 
 ## Severity, anchored on falsifiability
 
-These findings feed a work-tracking pipeline, so an inflated severity becomes false urgency in someone's backlog and teaches people to ignore the reviewer. The driving question for every finding: **what fraction of meaningful regressions in the behavior this test claims to cover would still slip past it?** If the answer is "none," there is no finding.
+The driving question for every finding: **what fraction of meaningful regressions in the behavior this test claims to cover would still slip past it?** If the answer is "none," there is no finding.
 
 State the claim concretely — *"if `<specific production change>` were made, this test would still incorrectly pass."* A finding you cannot put in that form is below the bar; drop it. Two exceptions: a P1 tautology (the claim is implicit — nothing can fail it) and an unclear test name (judged on CI readability, not falsifiability).
 
@@ -107,15 +84,26 @@ Each of these spends the reader's attention on something they cannot act on, or 
 
 ## Collapse patterns, then cap at ten
 
-N findings for N instances of one anti-pattern is noise. When several findings share a root cause — module-scope mocks across four files, fetch stubbed at import time instead of in `beforeEach`, assertions everywhere that check the call happened but not what came back — collapse them into **one** finding that names the pattern, lists the affected locations, and prescribes the codebase-wide fix, at the highest severity among them. Keep findings separate when they merely share a category.
+When several findings share a root cause — module-scope mocks across four files, fetch stubbed at import time instead of in `beforeEach`, assertions everywhere that check the call happened but not what came back — collapse them into **one** finding that names the pattern, lists every affected location, and prescribes the codebase-wide fix, at the highest severity among them. Keep findings separate when they merely share a category.
 
-Then cap the report at ten. It is a ceiling, not a target: four real findings means a four-finding report. Include every P1 — they never belong in a truncated tail — then fill with P2s and P3s by impact. If you cut any, end with `Note: N additional findings omitted (X P2, Y P3) — re-run after addressing these to surface what remains.`
+Then cap the report at ten. It is a ceiling, not a target. Include every P1, then fill with P2s and P3s by impact. If you cut any, end with `Note: N additional findings omitted (X P2, Y P3) — re-run after addressing these to surface what remains.`
 
-Large reports rarely land as a single PR; they age out or get half-applied. Batches of ten are what people actually do, and re-running after fixes surfaces what only became visible once the pressing things were gone. The cap also works against the "asked to find things, so finds things" reflex — a finding that wouldn't make the top ten probably isn't worth the reader's attention.
+## Confirm the claim, where you can
+
+The reviewers read statically, so every P1 and P2 is still a hypothesis: *"this test would still pass if `<change>`."* A check that was never seen to fail proves nothing, and that includes the reviewer's own claim. Once reviewers return and findings are collapsed, the calling agent (or the session itself under `--inline`) tests each P1 or P2 claim before the cap is applied, so a finding that falls away frees its slot. Run it once per finding, on one representative instance of a collapsed pattern.
+
+1. **Preconditions.** The checkout holds the code that was reviewed, the production file to be edited has no uncommitted changes, and the test can run alone (one test or file, not the suite). If any fails, skip the check: keep the finding and count it unchecked.
+2. **Mutate.** Make the edit the claim names. For a P1 with no named edit, remove the body or invert the main condition of the code the test targets. Run only that test, then restore the file with `git checkout -- <path>` and confirm `git diff --quiet -- <path>`. Restore before anything else, including after a failure. A scratch edit never survives this step, and no test is edited to make it work.
+3. **Read the result.**
+   - Still green — the claim holds. Add `Confirmed by mutation: <edit>` to the finding's explanation.
+   - Red — the claim is false. Drop the finding, or re-grade it to what survives (the central change is caught and only a peripheral one slips past: P3).
+   - Red or unrunnable for an unrelated reason (build error, missing service) — unchecked.
+
+This is the one place a test review edits production code, and only as an edit it undoes. It does not make this a repair: a production defect it exposes is still reported for a code review, per REVIEW-MODE.md.
 
 ## Output
 
-Produce a report following the structure in [REFERENCE.md](REFERENCE.md). In fix mode,
+Produce a report following the structure in [REFERENCE.md](REFERENCE.md), including its one-line `Method:` statement of how the tests were read and what was left out. In fix mode,
 report unresolved findings in that format and summarize verified repairs separately per
 `REVIEW-MODE.md`. Each finding must include:
 
@@ -125,4 +113,4 @@ report unresolved findings in that format and summarize verified repairs separat
 - **Fix** — concrete prescription. For a quality bug, exactly what changes ("replace the package-level `db` var with a per-test instance built in each test's setup"). For a gap, exactly which scenario or assertion is missing ("add a case where the input slice is nil; the table has only empty and non-empty").
 - **Done when** — a criterion verifiable by reading the test file. "TestFoo has no package-level mutable state; all state is initialized inside t.Run or TestFoo itself." NOT "the test is properly isolated."
 
-When `--json <path>` was given, write the findings file described in [FINDINGS.md](FINDINGS.md) as well. Two fields need care because nothing downstream can recover them if they are wrong: `files` must list every path a finding touches, and `pattern` must be the slug that names its root cause, taken from the vocabulary in [REFERENCE.md](REFERENCE.md). Findings you collapsed together share a root cause, so they share a slug — that pairing is what lets a later run recognise this finding as one it has already reported.
+With `--json <path>`, also write the findings file described in [FINDINGS.md](FINDINGS.md): list every path a finding touches in `files`, and take `pattern` from the vocabulary in [REFERENCE.md](REFERENCE.md). Collapsed findings share one slug.

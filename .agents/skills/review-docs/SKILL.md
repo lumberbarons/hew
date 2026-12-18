@@ -12,7 +12,7 @@ Review the documentation (README.md, the agent-instructions files — CLAUDE.md,
 
 You already know how to find bad documentation — stale references, missing prerequisites, a quick start that cannot work, a list that has drifted from the code it describes, magic values left unexplained. Apply that judgement directly and thoroughly; it is the bulk of the value here.
 
-What follows is only the local policy you could not infer. Prescribing the review itself made reviews measurably worse: a longer version of this skill missed a quick start whose `npm install` could never succeed, because attention went to restating criteria instead of reading the docs.
+What follows is only the local policy you could not infer.
 
 ## Arguments
 
@@ -24,27 +24,20 @@ Your input may carry flags alongside a path. Strip the flags first; whatever rem
 
 ## Scope
 
-Determine the review scope before discovering files. The discovery script ships in this skill's own `scripts/` directory — resolve it against this skill's directory rather than hardcoding an install path, which only holds for one harness's layout:
+Run the discovery script in this skill's own `scripts/` directory, with the path if one was
+given, or with no argument to scope to the current branch's changes against the default branch:
 
 ```bash
-DISCOVER="<this skill's directory>/scripts/discover-files.sh"
+bash "<this skill's directory>/scripts/discover-files.sh" [<path>]
 ```
 
-- If a path was given, treat it as a path (file or directory) and run:
-  ```bash
-  bash "$DISCOVER" <path>
-  ```
-- If no path was given, scope to files added or modified on the current branch relative to the default branch:
-  ```bash
-  bash "$DISCOVER"
-  ```
+- **0 with output** — review the listed paths.
+- **0 with empty output** — nothing is in scope. Interactively, ask which path to review;
+  under `--non-interactive`, report `no_scope` and stop.
+- **non-zero** — relay the script's stderr message, then ask which path to review, or under
+  `--non-interactive` report `error` with the message and stop.
 
-Handle the script's exit codes:
-- **0 with output** — review the listed paths as input to the review.
-- **0 with empty output** — nothing is in scope. Interactively, say so and ask which path to review; under `--non-interactive`, report `no_scope` and stop.
-- **non-zero** — the script explains itself on stderr (path not found, not a git repo, on the default branch with no path, detached HEAD, or default branch indeterminate). Relay that message, then ask which path to review, or under `--non-interactive` report `error` with the message and stop.
-
-A review that ran and found nothing, and a review that never ran, both end with zero findings and mean opposite things — so say which happened, in the report and in the findings file's `status`. A caller that cannot tell them apart reports a broken pipeline as a clean codebase.
+Say which of these happened in the report and in the findings file's `status`.
 
 The script returns paths language-blind. Keep README.md, CLAUDE.md, AGENTS.md,
 AGENTS.override.md, `.claude/rules/` markdown, and the project's configured instruction
@@ -84,14 +77,16 @@ into your findings.
 
 ## Severity, and why it is strict here
 
-These findings feed a work-tracking pipeline, so an inflated severity becomes false urgency in someone's backlog and teaches people to ignore the reviewer. Reviews without this anchor reliably drift upward — calling a broken link or a missing npm script P1.
+Reviews without this anchor reliably drift upward — calling a broken link or a missing npm script P1.
 
 - **P1** — security only: a missing auth step, a secret exposed in an example, a destructive command presented without warning.
 - **P2** — broken: a command that errors, a path that does not exist, a quick start that fails on copy-paste, a reference or import pointing at a missing file.
 - **P3** — stale, incomplete, or wasting context: drifted enumerations in either direction, missing prerequisites, no expected output, derivable agent-instructions content, an agent-instructions file over 200 lines.
 - **P4** — polish.
 
-A quick start that fails is P2, not P1. An agent-instructions file full of filler is P3, not P2. Cap the report at about ten findings; if you cut any, say how many.
+A quick start that fails is P2, not P1. An agent-instructions file full of filler is P3, not P2.
+
+When several findings share a root cause, collapse them into one finding that lists every affected location. Then cap the report at ten, including every P1. If you cut any, end with `Note: N additional findings omitted (X P2, Y P3, Z P4) — re-run after addressing these to surface what remains.`
 
 ## What not to flag
 
@@ -121,4 +116,4 @@ Produce a report following the structure in [REFERENCE.md](REFERENCE.md). Each f
 - **Fix** — concrete prescription of exactly what to change or add
 - **Done when** — a criterion verifiable by reading the file. For errors: "The link at README.md:45 resolves to an existing file." For missing content: "The Quick Start section lists the minimum required Docker version with a link to the install page." NOT: "The docs are accurate."
 
-When `--json <path>` was given, write the findings file described in [FINDINGS.md](FINDINGS.md) as well. Two fields need care because nothing downstream can recover them if they are wrong: `files` must list every path a finding touches, and `pattern` must be the slug that names its root cause, taken from the vocabulary in [REFERENCE.md](REFERENCE.md). Findings you collapsed together share a root cause, so they share a slug — that pairing is what lets a later run recognise this finding as one it has already reported.
+With `--json <path>`, also write the findings file described in [FINDINGS.md](FINDINGS.md): list every path a finding touches in `files`, and take `pattern` from the vocabulary in [REFERENCE.md](REFERENCE.md). Collapsed findings share one slug.

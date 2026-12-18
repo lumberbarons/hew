@@ -8,6 +8,10 @@ import json
 import sys
 from pathlib import Path
 
+if __name__ == "__main__":
+    # Keep the installed skill directory clean when importing the bundled checker.
+    sys.dont_write_bytecode = True
+
 import lightspec
 
 

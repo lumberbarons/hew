@@ -33,18 +33,18 @@ list every affected path — for a pattern-collapsed finding, all of them.
 
 ```json
 {
-  "skill": "o11y",
+  "skill": "code",
   "scope_reviewed": "internal/http",
   "findings": [
     {
       "priority": "P1",
-      "pattern": "credential-in-log",
-      "title": "Authorization header written to logs on every request",
-      "files": ["internal/http/middleware/logging.go"],
-      "locations": ["internal/http/middleware/logging.go:13"],
-      "explanation": "LogRequests prints the full r.Header map, so every bearer token reaches stdout and the log aggregator.",
-      "fix": "Log an allowlist of headers (User-Agent, Content-Type, X-Request-Id) and drop the raw header map.",
-      "done_when": "No call site passes r.Header or any http.Header value into a log field."
+      "pattern": "unsafe-state-transition",
+      "title": "Refund handler refunds an order that was never captured",
+      "files": ["internal/http/handlers/refund.go"],
+      "locations": ["internal/http/handlers/refund.go:42"],
+      "explanation": "RefundOrder skips the status check, so an order still in `authorized` is refunded and the ledger goes negative.",
+      "fix": "Refuse the refund unless the order is `captured`, returning 409 Conflict.",
+      "done_when": "Refunding an `authorized` order returns 409 and leaves the ledger unchanged."
     }
   ]
 }
@@ -59,19 +59,19 @@ One JSON object per line, consumed by `hew apply`. `where` carries the locations
 key; `done-when` is a list, one checklist item per entry.
 
 ```jsonl
-{"title":"Logging: Authorization header written to logs on every request","type":"bug","priority":"P1","where":"`internal/http/middleware/logging.go:13`\n\nreview-key: o11y/credential-in-log/internal/http/middleware/logging.go","problem":"`LogRequests` prints the full `r.Header` map, so every bearer token reaches stdout and the log aggregator.","fix":"Log an allowlist of headers (`User-Agent`, `Content-Type`, `X-Request-Id`) and drop the raw header map.","done-when":["No call site passes `r.Header` or any `http.Header` value into a log field."]}
-{"title":"Logging: error wraps drop the cause chain","type":"bug","priority":"P2","where":"`internal/http/repo/orders.go:25`, `internal/http/repo/orders.go:34`, `internal/http/stripe/client.go:41`\n\nreview-key: o11y/error-wrap-drops-cause/internal/http","problem":"Every wrap site uses `fmt.Errorf` with `%s` and `err.Error()`, so `Unwrap` returns nil and `errors.Is` stops working.","fix":"Replace each with `fmt.Errorf(\"...: %w\", err)`.","done-when":["No `fmt.Errorf` call in `internal/http` formats an error with `%s` or `.Error()`."]}
+{"title":"Refund handler refunds an order that was never captured","type":"bug","priority":"P1","where":"`internal/http/handlers/refund.go:42`\n\nreview-key: code/unsafe-state-transition/internal/http/handlers/refund.go","problem":"`RefundOrder` skips the status check, so an order still in `authorized` is refunded and the ledger goes negative.","fix":"Refuse the refund unless the order is `captured`, returning 409 Conflict.","done-when":["Refunding an `authorized` order returns 409 and leaves the ledger unchanged."]}
+{"title":"Retry tests assert only that no error was returned","type":"task","priority":"P2","where":"`internal/http/repo/orders_test.go:25`, `internal/http/stripe/client_test.go:41`\n\nreview-key: tests/loose-matching/internal/http","problem":"Both retry tests check `err == nil` and never the response or the attempt count, so a client that gives up silently still passes.","fix":"Assert on the returned value and the number of attempts the fake server saw.","done-when":["Each retry test fails when the client returns a zero value without retrying."]}
 ```
 
 Add `"discovered-from": <n>` when re-filing a regression against a closed issue. `"parent"`
 attaches the issue as an epic child and `"blocked-by"` defers it behind other issues — both
-are how pump-driven filing wires findings into an epic (a finding's fix waits for the PR it
+are how an automated caller wires findings into an epic (a finding's fix waits for the PR it
 was found in to merge).
 
 ## Converter script
 
-`scripts/findings_to_plan.py` turns a findings file into a plan deterministically — the pump
-path, where no agent hand-composes plan lines:
+`scripts/findings_to_plan.py` turns a findings file into a plan deterministically, so no agent
+hand-composes plan lines:
 
 ```bash
 findings_to_plan.py <findings.json> [--parent <epic>] [--reviewed-issue <n>]
@@ -81,22 +81,23 @@ findings_to_plan.py <findings.json> [--parent <epic>] [--reviewed-issue <n>]
 
 Per finding it emits the plan shape above, deriving `review-key: <skill>/<pattern>/<scope>`
 mechanically (scope per the table below) and appending `review-of: #<n> (PR #<pr>)` to
-`where` when `--reviewed-issue` is given. The `review-of:` marker is what the work-epic merge
-pass greps to attribute an open finding child to the PR it holds — treat it like
-`review-key:`: bare, exact, never re-rendered. A finding that carries `fixedIn: <sha>` (the
-work-epic reviewer fixes what it can in the session that found it) also gets a bare
-`fixed-in: <sha>` line, which the pump greps to close the filed issue as completed. Priority passes straight through, clamped to
+`where` when `--reviewed-issue` is given. An automated caller greps the `review-of:` marker to
+attribute an open finding child to the PR it holds — treat it like `review-key:`: bare, exact,
+never re-rendered. A finding that carries `fixedIn: <sha>` (a reviewer fixed it in the session
+that found it) also gets a bare `fixed-in: <sha>` line, which the caller greps to close the
+filed issue as completed. Priority passes straight through, clamped to
 `P1..P4` (a P0 finding files as P1 — P0 is a human's declaration). Dedup is *not* the
 converter's job: run Step 3 against the emitted plan yourself before `hew apply`, with
 `dedup_candidates.py` (below) narrowing the candidates.
 The converter emits `portability/` for both `portability` and legacy `skills` input; deduplication
 must still search for already-filed `skills/` keys.
 
-A finding is skipped and counted when it lacks priority, files, fix, or pattern — the pump
-files from critique findings files, which always carry a pattern; hand-written lists go
-through the agent flow instead. `--at-or-above P2` also skips findings less severe than P2,
-for callers (the work-epic pump) that relay those elsewhere rather than track them; the
-threshold compares the finding's own priority, so a P0 still passes and files as P1. The whole file is rejected when `skill` is missing (a finding may carry its own `skill`, which wins over the file's: the work-epic reviewer merges its tests-lens review into the code-lens file that way), and a
+A finding is skipped and counted when it lacks priority, files, fix, or pattern — critique
+findings files always carry a pattern; hand-written lists go through the agent flow instead.
+`--at-or-above P2` also skips findings less severe than P2, for callers that relay those
+elsewhere rather than track them; the threshold compares the finding's own priority, so a P0
+still passes and files as P1. The whole file is rejected when `skill` is missing (a finding may
+carry its own `skill`, which wins over the file's, so one file can hold two lenses), and a
 file whose `status` is `no_scope` or `error` exits 3 — nothing was reviewed, which is a
 different outcome from "reviewed, nothing found" (exit 0, empty plan).
 
@@ -126,7 +127,7 @@ itself when there is one:
 |---|---|
 | `["internal/http/middleware/logging.go"]` | `internal/http/middleware/logging.go` |
 | `["internal/http/repo/orders.go", "internal/http/stripe/client.go"]` | `internal/http` |
-| `["cmd/api/main.go", "internal/worker/job.go"]` | *(repo root)* — use the skill name alone: `o11y/silent-retry/.` |
+| `["cmd/api/main.go", "internal/worker/job.go"]` | *(repo root)* — `.`, as in `code/error-handling-strategy/.` |
 
 A finding spanning the whole repository is usually a sign the collapse went too far; prefer
 splitting it per top-level area over anchoring at the root.
@@ -137,11 +138,11 @@ A review reports two findings. The first has been filed before and its issue is 
 second matches an issue that was closed as completed.
 
 ```
-$ hew search "review-key: o11y/credential-in-log/internal/http/middleware/logging.go"
-#118 P1 bug  Logging: Authorization header written to logs on every request [open]
+$ hew search "review-key: code/unsafe-state-transition/internal/http/handlers/refund.go"
+#118 P1 bug  Refund handler refunds an order that was never captured [open]
 
-$ hew search "review-key: o11y/error-wrap-drops-cause/internal/http"
-#96  P2 bug  Logging: error wraps drop the cause chain [closed]
+$ hew search "review-key: tests/loose-matching/internal/http"
+#96  P2 task  Retry tests assert only that no error was returned [closed]
 
 $ hew show 96          # closed how?
 ... closed as completed by #97 ...
@@ -156,7 +157,7 @@ and its fix PR is now reviewed; the review reports the same pattern in the same 
 
 ```
 $ dedup_candidates.py plan.jsonl issues.ndjson --reviewed-issue 118
-{"line": 1, "key": "o11y/credential-in-log/internal/http/middleware", "candidates": [], "other_generation": [118]}
+{"line": 1, "key": "code/unsafe-state-transition/internal/http/handlers/refund.go", "candidates": [], "other_generation": [118]}
 ```
 
 #118 carries the same key but no `review-of: #118`, so it is the finding the PR fixed, not this

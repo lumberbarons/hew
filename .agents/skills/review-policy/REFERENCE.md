@@ -33,7 +33,7 @@ The new `logRefundOutcome` function serializes the full `RefundRequest` struct �
 
 ### 2. [P2] [erosion] New handler bypasses shared retry wrapper
 **ADR:** ADR-0012 (retry policy)
-**ADR section:** Consequences > Negative — "any outbound call that does not use `retry.Wrap` will silently skip the exponential backoff and circuit-breaker logic."
+**ADR section:** Implementation Notes — "every outbound call goes through `retry.Wrap`; a call that does not silently skips the exponential backoff and circuit-breaker logic."
 **Location:** services/payments/stripe/refund_client.go:42
 
 ADR-0012 accepted a shared `retry.Wrap` helper as the single retry path for outbound calls; the invariant is that every outbound call goes through it. This change calls `http.Do` directly on the Stripe refund endpoint. The ADR is not textually violated (there's no rule saying "never call http.Do"), but this is the first new external-call site in six months to skip the wrapper, and the invariant erodes every time it's skipped.
@@ -70,35 +70,3 @@ ADR-0012 chose the simple retry-only approach over a circuit-breaker library, ci
 - **ADR-0012** — driver "team has no expertise with circuit breakers" contradicted by recent codebase evidence. See finding #4.
 ---
 ```
-
----
-
-## Format Rules
-
-### Start with a scope + ADR-triage header
-
-Before any findings, show (1) the change scope (diff range, file count), (2) the ADRs triaged into applicable / possibly applicable / out of scope buckets with counts, and (3) the summary line. This lets the reader catch a miscategorized ADR before reading the findings.
-
-### Every finding cites ADR id + ADR section + file:line
-
-If a finding cannot cite all three, omit it. `[P2] Bad retry handling` with no ADR anchor is not a policy review finding — it's a code review finding, and belongs in a different review.
-
-### Tag every finding with its category
-
-`[violation]`, `[erosion]`, `[drift]`, or `[driver-shift]`. These are not interchangeable. Violations are textual and should block; erosions weaken invariants; drift is directional; driver-shifts are signals for ADR revisit, not complaints about the change.
-
-### Sort by priority, then by category
-
-P1 first, then P2, then P3. Within a priority, sort violation > erosion > drift > driver-shift — this keeps the strongest claims at the top of each tier.
-
-### Driver-shift findings get their own closing section
-
-They are not about the change; they are about the ADR. Repeating them in a separate "Driver Shifts" closing section (even if they also appear in the main findings list as P3) flags to the user: "consider opening a supersede flow."
-
-### On-policy ADRs are named, not hidden
-
-If an applicable ADR produced no findings, list it under "On-policy ADRs" so the user knows it was reviewed and cleared. Silence is ambiguous; "ADR-0004 reviewed, no findings" is not.
-
-### No findings means no findings — don't invent
-
-If the change is on-policy against every applicable ADR, say so plainly. List the ADRs reviewed and state the change respects them. Padding a clean review with P3 nitpicks undermines trust in the P1s and P2s.

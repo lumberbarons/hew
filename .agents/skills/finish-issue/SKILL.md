@@ -1,6 +1,6 @@
 ---
 name: finish-issue
-description: Finish a delivered hew issue after implementation — review its draft PR or committed local branch, verify it against the current default branch, then squash merge and confirm issue closure. Use when asked to finish, land, merge, or wrap up a hew issue, including local trackers with no GitHub. Use work-issue to implement an issue that has no delivery yet; work-epic already finishes deliveries inside its own orchestration loop.
+description: Finish a delivered hew issue after implementation — review its draft PR or committed local branch, verify it against the current default branch, then squash merge and confirm issue closure. Use when asked to finish, land, merge, or wrap up a hew issue, including local trackers with no GitHub. Use work-issue to implement an issue that has no delivery yet.
 ---
 
 # Finish Issue
@@ -41,14 +41,15 @@ Never clear a claim, force-push, bypass branch protection, or silently change th
 2. Resolve findings inside this issue's scope, then rerun the checks. File unrelated work using
    the primer's dedup-before-filing workflow. Open P0/P1 findings hold the delivery; also hold
    anything the repository treats as blocking. A fix needing a design decision is `blocked`.
-   Bounded repairs are allowed: after two failed repair attempts, report the remaining failure
-   instead of looping. Do not weaken checks to land the change.
+   Repairs are bounded: when they stop making progress, report the remaining failure instead
+   of looping. Do not weaken checks to land the change.
 3. Bring the issue branch current with the actual target default branch, preserving its commits
    by merging the base in. Resolve conflicts in the issue checkout. Recheck the acceptance
-   checklist and run **every check the project gates on**: find commands and scope in CI, task
-   runners, package scripts, pre-commit config, and project instructions. Record commands and
-   results. A missing tool, unavailable credential, skipped required check, or baseline failure
-   is not a pass for finishing; report the unmet gate and stop before merging.
+   checklist and run **every check the project gates on** — what CI runs, at CI's scope. Record
+   commands and results. A missing tool, an unavailable credential, or a failing, skipped or
+   missing required CI check is not a pass: report the unmet gate and stop before merging. A
+   local check that fails identically on the current default branch is not this change's doing:
+   confirm it there, record it in `gate`, and continue, as work-issue does.
 4. Record the full issue head and base commit IDs. Evidence applies to that head/base pair.
    After a code repair or base update, rerun affected verification and obtain CI on the new
    head. Honour any repository rule requiring another review. Re-read state before landing;
