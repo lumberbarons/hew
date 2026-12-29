@@ -29,7 +29,7 @@ var opencodePluginHarness []byte
 // that never fires. The guard makes a contributor without hew get a hint to
 // install it, not a hook error.
 var (
-	missingHewOutput     = "hew is not installed or not on PATH, so the tracker primer was not loaded. Tell the user once that this repo tracks work with hew and how to install it: curl -fsSL https://lumberbarons.github.io/hew/install.sh | bash (or: go install github.com/lumberbarons/hew/cmd/hew@latest).\n"
+	missingHewOutput     = "hew is not installed or not on PATH, so the tracker primer was not loaded. Tell the user once that this repo tracks work with hew and how to install it: curl -fsSL https://raw.githubusercontent.com/lumberbarons/hew/main/install.sh | bash (or: go install github.com/lumberbarons/hew/cmd/hew@latest).\n"
 	guardedClaudeCommand = "if command -v hew >/dev/null 2>&1; then hew prime; else echo '" + strings.TrimSuffix(missingHewOutput, "\n") + "'; fi"
 	cursorCommand        = "hew prime --hook-format cursor"
 )
@@ -1073,6 +1073,7 @@ func TestHooksInstallUpgradesBareEntry(t *testing.T) {
 	}{
 		{"claude", HookAgentClaude, `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo hello"},{"type":"command","command":"hew prime"}]}]}}`, guardedClaudeCommand},
 		{"codex", HookAgentCodex, `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"hew prime"}]}]}}`, guardedClaudeCommand},
+		{"claude guarded with the Pages URL", HookAgentClaude, `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + strconv.Quote(strings.ReplaceAll(guardedClaudeCommand, "raw.githubusercontent.com/lumberbarons/hew/main", "lumberbarons.github.io/hew")) + `}]}]}}`, guardedClaudeCommand},
 		{"codex guarded without windows override", HookAgentCodex, `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + strconv.Quote(guardedClaudeCommand) + `}]}]}}`, guardedClaudeCommand},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

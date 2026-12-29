@@ -75,6 +75,13 @@ type GitHub struct {
 	// IDs are immutable, so entries never invalidate.
 	nodeIDsMu sync.Mutex
 	nodeIDs   map[int]string
+	// restIDs is the same cache for the numeric IDs REST wants, under the
+	// same lock.
+	restIDs map[int]int64
+
+	// graphQLBlocked is set once a gateway has refused GraphQL, so the rest of
+	// the client's life goes straight to REST instead of asking again.
+	graphQLBlocked atomic.Bool
 
 	// viewerMu serializes the viewer lookup so concurrent callers share one
 	// request instead of racing to fill the cache.
@@ -91,9 +98,10 @@ type GitHub struct {
 	rateKnown bool
 }
 
-// RateLimit is the GraphQL budget GitHub reported on the most recent list
-// query. A long-lived caller reads it to slow down before it is refused,
-// rather than discovering the limit by hitting it.
+// RateLimit is the API budget GitHub reported on the most recent list query:
+// GraphQL points, or REST requests when GraphQL is unavailable. A long-lived
+// caller reads it to slow down before it is refused, rather than discovering
+// the limit by hitting it.
 type RateLimit struct {
 	Cost      int
 	Remaining int
@@ -145,6 +153,7 @@ func NewWithOptions(repo Repo, opts api.ClientOptions) (*GitHub, error) {
 		gql:         gql,
 		rest:        rest,
 		nodeIDs:     map[int]string{},
+		restIDs:     map[int]int64{},
 	}, nil
 }
 
@@ -208,10 +217,20 @@ func (g *GitHub) refreshCredentials() error {
 }
 
 // gqlDo runs one GraphQL request under the client's retry and re-auth policy.
+// It fails with errGraphQLUnavailable when a gateway refuses GraphQL, which
+// callers answer by using REST (see orREST).
 func (g *GitHub) gqlDo(ctx context.Context, query string, vars map[string]any, out any) error {
-	return g.do(ctx, func() error {
+	if g.graphQLBlocked.Load() {
+		return errGraphQLUnavailable
+	}
+	err := g.do(ctx, func() error {
 		return wrapErr(g.graphql().DoWithContext(ctx, query, vars, out))
 	})
+	if graphQLRefusedByGateway(err) {
+		g.graphQLBlocked.Store(true)
+		return errGraphQLUnavailable
+	}
+	return err
 }
 
 // do runs one API call, retrying rate-limit refusals with backoff and, on an
@@ -362,7 +381,13 @@ func (g *GitHub) Viewer(ctx context.Context) (string, error) {
 			Login string `json:"login"`
 		} `json:"viewer"`
 	}
-	if err := g.gqlDo(ctx, `query { viewer { login } }`, nil, &resp); err != nil {
+	err := orREST(
+		func() error { return g.gqlDo(ctx, `query { viewer { login } }`, nil, &resp) },
+		func() (err error) {
+			resp.Viewer.Login, err = g.restViewer(ctx)
+			return err
+		})
+	if err != nil {
 		return "", err
 	}
 	g.viewer = resp.Viewer.Login
@@ -516,6 +541,9 @@ func (g *GitHub) ListIssues(ctx context.Context, states []IssueState) ([]model.I
 			"cursor": cursor,
 		}
 		if err := g.gqlDo(ctx, query, vars, &resp); err != nil {
+			if errors.Is(err, errGraphQLUnavailable) {
+				return g.restListIssues(ctx, states)
+			}
 			return nil, err
 		}
 		if rl := resp.RateLimit; rl != nil {
@@ -549,6 +577,9 @@ func (g *GitHub) GetIssue(ctx context.Context, number int) (model.Issue, error) 
 	}
 	vars := map[string]any{"owner": g.repo.Owner, "name": g.repo.Name, "number": number}
 	if err := g.gqlDo(ctx, query, vars, &resp); err != nil {
+		if errors.Is(err, errGraphQLUnavailable) {
+			return g.restGetIssue(ctx, number)
+		}
 		if nf := g.notFoundError(err, number); nf != nil {
 			return model.Issue{}, nf
 		}
@@ -580,6 +611,9 @@ func (g *GitHub) SearchIssues(ctx context.Context, terms string, states []IssueS
 	// qualifiers like label:bug pass through.
 	q := fmt.Sprintf("repo:%s/%s is:issue%s %s", g.repo.Owner, g.repo.Name, searchStateQualifier(states), terms)
 	if err := g.gqlDo(ctx, query, map[string]any{"q": q}, &resp); err != nil {
+		if errors.Is(err, errGraphQLUnavailable) {
+			return g.restSearchIssues(ctx, q)
+		}
 		return nil, 0, err
 	}
 	var out []model.Issue
@@ -626,7 +660,7 @@ func (g *GitHub) notFoundError(err error, number int) error {
 		// The repository node fails to resolve at path ["repository"];
 		// a missing issue fails deeper, at ["repository", "issue"].
 		if len(e.Path) == 1 && pathSegment(e.Path[0]) == "repository" {
-			return fmt.Errorf("repository %s not found or not accessible", g.repo)
+			return g.errRepoNotFound()
 		}
 		return &NotFoundError{Issue: number, Repo: g.repo}
 	}
@@ -733,6 +767,12 @@ func (g *GitHub) nodeID(ctx context.Context, number int) (string, error) {
 }
 
 func (g *GitHub) CloseIssue(ctx context.Context, number int, reason CloseReason) error {
+	return orREST(
+		func() error { return g.gqlCloseIssue(ctx, number, reason) },
+		func() error { return g.restSetState(ctx, number, "closed", strings.ToLower(string(reason))) })
+}
+
+func (g *GitHub) gqlCloseIssue(ctx context.Context, number int, reason CloseReason) error {
 	id, err := g.nodeID(ctx, number)
 	if err != nil {
 		return err
@@ -749,6 +789,12 @@ func (g *GitHub) CloseIssue(ctx context.Context, number int, reason CloseReason)
 }
 
 func (g *GitHub) ReopenIssue(ctx context.Context, number int) error {
+	return orREST(
+		func() error { return g.gqlReopenIssue(ctx, number) },
+		func() error { return g.restSetState(ctx, number, "open", "reopened") })
+}
+
+func (g *GitHub) gqlReopenIssue(ctx context.Context, number int) error {
 	id, err := g.nodeID(ctx, number)
 	if err != nil {
 		return err
@@ -762,11 +808,15 @@ func (g *GitHub) ReopenIssue(ctx context.Context, number int) error {
 }
 
 func (g *GitHub) AddBlockedBy(ctx context.Context, number, blockingNumber int) error {
-	return g.dependencyMutation(ctx, "addBlockedBy", number, blockingNumber)
+	return orREST(
+		func() error { return g.dependencyMutation(ctx, "addBlockedBy", number, blockingNumber) },
+		func() error { return g.restAddBlockedBy(ctx, number, blockingNumber) })
 }
 
 func (g *GitHub) RemoveBlockedBy(ctx context.Context, number, blockingNumber int) error {
-	return g.dependencyMutation(ctx, "removeBlockedBy", number, blockingNumber)
+	return orREST(
+		func() error { return g.dependencyMutation(ctx, "removeBlockedBy", number, blockingNumber) },
+		func() error { return g.restRemoveBlockedBy(ctx, number, blockingNumber) })
 }
 
 func (g *GitHub) dependencyMutation(ctx context.Context, name string, number, blockingNumber int) error {
@@ -787,6 +837,12 @@ func (g *GitHub) dependencyMutation(ctx context.Context, name string, number, bl
 }
 
 func (g *GitHub) AddSubIssue(ctx context.Context, parentNumber, childNumber int, replaceParent bool) error {
+	return orREST(
+		func() error { return g.gqlAddSubIssue(ctx, parentNumber, childNumber, replaceParent) },
+		func() error { return g.restAddSubIssue(ctx, parentNumber, childNumber, replaceParent) })
+}
+
+func (g *GitHub) gqlAddSubIssue(ctx context.Context, parentNumber, childNumber int, replaceParent bool) error {
 	parentID, err := g.nodeID(ctx, parentNumber)
 	if err != nil {
 		return err
@@ -804,6 +860,12 @@ func (g *GitHub) AddSubIssue(ctx context.Context, parentNumber, childNumber int,
 }
 
 func (g *GitHub) RemoveSubIssue(ctx context.Context, parentNumber, childNumber int) error {
+	return orREST(
+		func() error { return g.gqlRemoveSubIssue(ctx, parentNumber, childNumber) },
+		func() error { return g.restRemoveSubIssue(ctx, parentNumber, childNumber) })
+}
+
+func (g *GitHub) gqlRemoveSubIssue(ctx context.Context, parentNumber, childNumber int) error {
 	parentID, err := g.nodeID(ctx, parentNumber)
 	if err != nil {
 		return err
@@ -885,6 +947,9 @@ func (g *GitHub) PullRequestContext(ctx context.Context, head string) (PRContext
 	}
 	vars := map[string]any{"owner": g.repo.Owner, "name": g.repo.Name, "head": head}
 	if err := g.gqlDo(ctx, query, vars, &resp); err != nil {
+		if errors.Is(err, errGraphQLUnavailable) {
+			return g.restPullRequestContext(ctx, head)
+		}
 		return PRContext{}, err
 	}
 	var out PRContext

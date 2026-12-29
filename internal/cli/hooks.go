@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -32,11 +33,18 @@ const barePrimeCommand = "hew prime"
 // missingHewHint is what a session sees when hew is not on the hook's PATH.
 // SessionStart stdout becomes agent context, so the text is addressed to the
 // agent: it can tell the user, where a red hook error invites deleting the
-// hook. Single-quoted into sh, so it holds no apostrophes.
-const missingHewHint = "hew is not installed or not on PATH, so the tracker primer was not loaded. " +
-	"Tell the user once that this repo tracks work with hew and how to install it: " +
-	"curl -fsSL https://lumberbarons.github.io/hew/install.sh | bash " +
-	"(or: go install github.com/lumberbarons/hew/cmd/hew@latest)."
+// hook. Single-quoted into sh, so it holds no apostrophes. The script is named
+// at GitHub's raw host rather than the Pages URL the docs use: this is what a
+// sandboxed session reads, and those commonly allow GitHub's hosts alone.
+const missingHewHint = missingHewHintLead +
+	"curl -fsSL https://raw.githubusercontent.com/lumberbarons/hew/main/install.sh | bash " +
+	missingHewHintTail
+
+const (
+	missingHewHintLead = "hew is not installed or not on PATH, so the tracker primer was not loaded. " +
+		"Tell the user once that this repo tracks work with hew and how to install it: "
+	missingHewHintTail = "(or: go install github.com/lumberbarons/hew/cmd/hew@latest)."
+)
 
 // guardHookCommand wraps run so that a contributor without hew gets the hint
 // instead of `hew: command not found`: SessionStart cannot block, but an
@@ -45,14 +53,22 @@ const missingHewHint = "hew is not installed or not on PATH, so the tracker prim
 // network (1) failures stay loud. POSIX sh only: Codex on Windows runs
 // `command` through cmd or PowerShell, so its entry also carries
 // primeHookCommandWindows.
-func guardHookCommand(run string) string {
-	return "if command -v hew >/dev/null 2>&1; then " + run + "; else echo '" + missingHewHint + "'; fi"
+func guardHookCommand(run, hint string) string {
+	return "if command -v hew >/dev/null 2>&1; then " + run + "; else echo '" + hint + "'; fi"
 }
 
 // primeHookCommand is what the SessionStart hook runs; its stdout is
 // injected into the agent's context at session start, which is the whole
 // point of prime.
-var primeHookCommand = guardHookCommand(barePrimeCommand)
+var primeHookCommand = guardHookCommand(barePrimeCommand, missingHewHint)
+
+// supersededHookCommands are the exact commands earlier releases installed.
+// Install rewrites these in place; any other phrasing is the user's own.
+var supersededHookCommands = []string{
+	barePrimeCommand,
+	guardHookCommand(barePrimeCommand, missingHewHintLead+
+		"curl -fsSL https://lumberbarons.github.io/hew/install.sh | bash "+missingHewHintTail),
+}
 
 // primeHookCommandWindows is Codex's Windows-only override (its hook schema's
 // commandWindows field). It is the bare command, valid in both cmd and
@@ -189,7 +205,7 @@ type hookInstallResult int
 const (
 	hookUnchanged hookInstallResult = iota
 	hookAdded
-	hookUpgraded // an existing bare entry was rewritten to the guarded command
+	hookUpgraded // an entry an earlier release wrote was rewritten to the current command
 	hookCustom   // an entry runs prime in a form hew did not write; left alone
 )
 
@@ -198,7 +214,7 @@ const (
 // flat entries under its own event key — via the agent's hookShape, so a
 // third shape is one new hookShape value rather than a new pair of
 // traversal functions. An entry already running prime is not duplicated; if it
-// is the exact bare command older releases wrote, it is upgraded in place.
+// is an exact command an older release wrote, it is upgraded in place.
 func addHookEntry(agent HookAgent, settings map[string]any) hookInstallResult {
 	shape := hookShapeFor(agent)
 	if shape.ensureDefaults != nil {
@@ -569,7 +585,7 @@ type hookShape struct {
 	// matches reports whether a top-level entry runs hew prime, however
 	// the user phrased it.
 	matches func(entry any) bool
-	// upgrade rewrites the legacy bare command in entry to the guarded one,
+	// upgrade rewrites an earlier release's command in entry to the current one,
 	// reporting whether it changed anything (nil if the format has nothing to
 	// upgrade). Called only when matches(entry) is true.
 	upgrade func(entry any) bool
@@ -626,18 +642,20 @@ func nestedHookMatches(entry any) bool {
 	return false
 }
 
-// nestedHookUpgrade brings hew's own earlier phrasings — the bare command, or
-// the guarded one without the Windows override — up to the current form.
+// nestedHookUpgrade brings hew's own earlier phrasings — a superseded command,
+// or the current one without the Windows override — up to the current form.
 func nestedHookUpgrade(entry any, windowsCommand string) bool {
 	m, _ := entry.(map[string]any)
 	inner, _ := m["hooks"].([]any)
 	upgraded := false
 	for _, h := range inner {
 		hm, _ := h.(map[string]any)
-		if hm["command"] != barePrimeCommand && hm["command"] != primeHookCommand {
+		command, _ := hm["command"].(string)
+		superseded := slices.Contains(supersededHookCommands, command)
+		if !superseded && command != primeHookCommand {
 			continue
 		}
-		if hm["command"] != primeHookCommand {
+		if superseded {
 			hm["command"] = primeHookCommand
 			upgraded = true
 		}

@@ -380,8 +380,10 @@ obvious from a flag name. The public operation behind each command is in
 - **`hooks install|remove`** injects `hew prime` at session start in the selected
   agent's project configuration. Claude and codex get a `SessionStart` hook
   guarded with `command -v hew`, so a contributor without hew gets an install
-  hint rather than a red hook error; codex adds a `commandWindows` override of
-  bare `hew prime`, as cmd and PowerShell cannot run the guard, and cursor stays
+  hint rather than a red hook error; the hint names `install.sh` at
+  raw.githubusercontent.com, since a sandboxed session often reaches GitHub's hosts
+  but not GitHub Pages, and `install` rewrites the hint earlier releases wrote; codex
+  adds a `commandWindows` override of bare `hew prime`, as cmd and PowerShell cannot run the guard, and cursor stays
   unguarded for lack of one. Cursor's hook runs `hew prime --hook-format cursor`,
   the JSON `additional_context` wrapper its stdout contract requires. opencode
   gets an auto-discovered plugin that injects the primer as system context, never
@@ -690,6 +692,28 @@ agent silently duplicating half a plan.
   inside rate limits for single-user scale. Where the API offers server-side rollups
   (`subIssuesSummary`, `issueDependenciesSummary`), prefer them over fetching nested
   nodes just to count.
+- **REST fallback**: some environments put a gateway in front of GitHub that serves
+  the REST API and refuses GraphQL; Claude Code cloud sessions are the known case.
+  On a 403 from `/graphql` that names GraphQL and carries no `X-GitHub-Request-Id`
+  (so a gateway answered, not GitHub), the client switches to the REST equivalent of
+  every query and mutation for the rest of its life. The refused request never
+  reached GitHub, so falling back is safe for writes too. It lives in
+  `internal/gh/rest.go`, below the `IssueStore` interface, and runs the shared
+  conformance suite. What differs:
+  - A list costs a request per 100 issues and pull requests, plus one for each issue
+    that has blockers or sub-issues, rather than one per 100 issues.
+    `tracker.RateLimit` then counts REST requests, not GraphQL points.
+  - Relationships are paginated in full instead of capped, so the truncation
+    warnings never fire.
+  - The relationship counts on an issue lag a write by a few seconds (observed 1–3 s,
+    2026-12-29). `GetIssue` reads the edges themselves, so `start`'s blocker guard is
+    exact; `ready` can briefly list an issue that was blocked moments ago.
+  - Because the caller's cycle check runs on that same list, `AddBlockedBy` walks the
+    live edges again before writing. Without it, three quick `hew block` calls could
+    build the cycle GitHub accepts.
+  - REST refuses a duplicate edge (422) and the removal of a missing sub-issue (404).
+    Edge writes are idempotent in the `IssueStore` contract, so on those statuses the
+    client reads the relationship back and ignores the error if it is already as asked.
 - **Layout**:
   - `tracker/`, `pr/`, `migrate/` — the public in-process workflow API: reads,
     issue lifecycle, pull requests and migrations over an explicit worktree,
@@ -1253,9 +1277,11 @@ minimum; a consumer that pins an older toolchain than that is out of contract.
   over commit prefixes (`feat:`/`fix:`/`docs:`/...), which we already write.
 - **install.sh** at the repo root, usable as
   `curl -fsSL https://lumberbarons.github.io/hew/install.sh | bash`:
-  detects OS/arch via `uname`, resolves the latest release through the GitHub API
-  (or, when `HEW_VERSION` is set, takes that version as the tag and skips the API
-  call; the value is validated as a semver because it lands in a URL),
+  detects OS/arch via `uname`, resolves the latest release by following the
+  `releases/latest` redirect on github.com — not the API, which is rate-limited per
+  IP and which sandboxed agent sessions restrict to their own repositories — (or,
+  when `HEW_VERSION` is set, takes that version as the tag and skips the lookup; the
+  value is validated as a semver because it lands in a URL),
   downloads the matching archive, verifies it against the checksums file, and
   installs to `$HOME/.local/bin` (`INSTALL_DIR` overrides; never sudo), printing a
   PATH hint when needed. `go install .../cmd/hew@latest` remains the
