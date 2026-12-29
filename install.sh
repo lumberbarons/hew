@@ -5,6 +5,9 @@
 #
 #   curl -fsSL https://lumberbarons.github.io/hew/install.sh | bash
 #   curl -fsSL https://lumberbarons.github.io/hew/install.sh | HEW_VERSION=1.2.3 bash
+#
+# Where only GitHub's own hosts are reachable, the same script is at
+# https://raw.githubusercontent.com/lumberbarons/hew/main/install.sh
 set -euo pipefail
 
 REPO="lumberbarons/hew"
@@ -30,8 +33,7 @@ case "$arch" in
 esac
 
 if [ -n "${HEW_VERSION:-}" ]; then
-  # A pinned version skips the releases API entirely (and its unauthenticated
-  # rate limit). The value lands in a URL, so reject anything but a semver.
+  # The value lands in a URL, so reject anything but a semver.
   version="${HEW_VERSION#v}"
   if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$'; then
     echo "invalid HEW_VERSION: $HEW_VERSION (expected e.g. 1.2.3 or v1.2.3)" >&2
@@ -39,12 +41,17 @@ if [ -n "${HEW_VERSION:-}" ]; then
   fi
   tag="v$version"
 else
-  release_json=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")
-  tag=$(printf '%s' "$release_json" | grep -m1 '"tag_name"' | cut -d'"' -f4)
-  if [ -z "$tag" ]; then
-    echo "cannot resolve the latest release of $REPO" >&2
-    exit 1
-  fi
+  # releases/latest redirects to releases/tag/<tag>. Following it avoids the
+  # API, whose unauthenticated rate limit is shared by everyone behind an IP
+  # and which sandboxed agent sessions restrict to their own repositories.
+  latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
+  case "$latest" in
+    */releases/tag/v*) tag="${latest##*/}" ;;
+    *)
+      echo "cannot resolve the latest release of $REPO" >&2
+      exit 1
+      ;;
+  esac
   version="${tag#v}"
 fi
 

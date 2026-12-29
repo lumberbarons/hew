@@ -94,8 +94,26 @@ run, so the Codex entry also carries a `commandWindows` override of plain
 hook is not guarded and has no hint: Cursor has no Windows-only override, runs
 hook commands through PowerShell there, and needs JSON on stdout. The opencode
 plugin is silent without hew. `hew hooks install` upgrades the bare `hew prime`
-entry older releases wrote for Claude Code and Codex in place; a command you
-phrased yourself is left alone, and install says so.
+entry older releases wrote for Claude Code and Codex in place, and the guarded
+entry with an outdated install hint; a command you phrased yourself is left
+alone, and install says so.
+
+### Claude Code cloud sessions
+
+`hew` works in [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web).
+Each session starts in a fresh container, so install hew from the environment's
+setup script, which runs before the SessionStart hook:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lumberbarons/hew/main/install.sh | bash
+```
+
+Use this URL rather than the `github.io` one, which the default network access
+does not allow. No `gh auth login` is needed: the session supplies the
+credentials, for the repositories attached to it. Those sessions block GitHub's
+GraphQL API, so hew uses the REST API there. Commands behave the same but make
+more requests, and `ready` can take a few seconds to notice a dependency you
+just added.
 
 All of them refuse to write through a symlink. A checkout is untrusted input, so hew
 never follows a link standing where it expects its own directory or settings
