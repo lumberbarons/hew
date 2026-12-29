@@ -1270,7 +1270,11 @@ minimum; a consumer that pins an older toolchain than that is out of contract.
 - **Dependabot** keeps the SHA-pinned actions and Go modules fresh (`github-actions`
   and `gomod` ecosystems), configured with a cooldown so new releases settle before
   we pick them up.
-- **Releases are tag-driven**: pushing a `vX.Y.Z` tag runs goreleaser, which builds
+- **Releases are tag-driven**: pushing a `vX.Y.Z` tag runs goreleaser. The `release`
+  workflow can also be run by hand from `main` with a patch, minor or major bump: it
+  requires green CI on that commit, creates the annotated tag and builds in the same
+  job, since a tag pushed with the workflow token starts no other workflow. A run that
+  failed after tagging resumes that tag when re-run. Goreleaser builds
   static binaries for linux and macOS (amd64 + arm64, CGO off), stamps the version
   into `hew --version` via ldflags, and publishes the archives plus a checksums
   file as a GitHub Release. Release notes come from goreleaser's changelog grouping

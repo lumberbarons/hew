@@ -33,7 +33,7 @@ Coverage is a blocking CI gate: 90% statement coverage over every package but `c
 
 `govulncheck` reports stdlib advisories against the toolchain it runs under, and every CI job resolves its toolchain from the `go` directive in `go.mod`. That directive carries an explicit patch version, so setup-go installs it exactly — which is what makes the scan meaningful, and also means a new stdlib advisory turns the job red until the directive is bumped to the patch release that fixes it. Bumping it is the fix; it also raises the minimum toolchain for building from source. The scan covers the root module only — `evals/` is never shipped, so its dependencies carry no user-facing risk.
 
-Releases are tag-driven (`vX.Y.Z` → goreleaser). Commit messages use `feat:`/`fix:`/`chore:`/`docs:` prefixes — they feed the release changelog.
+Releases are tag-driven (`vX.Y.Z` → goreleaser): push the tag, or run the `release` workflow by hand from `main`, which picks the next version and tags it. Commit messages use `feat:`/`fix:`/`chore:`/`docs:` prefixes — they feed the release changelog.
 
 ## Architecture
 
