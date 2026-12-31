@@ -6,15 +6,47 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # The actions are pinned on neighboring lines of the same workflow, so
+    # separate PRs conflict with each other. Majors still arrive alone.
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # consumer/ and daemon/ replace hew with this checkout, so their go.mod must
+  # move with the root's or CI's tidy check fails. group-by raises one PR per
+  # dependency, covering every module that needs it.
   - package-ecosystem: gomod
-    directory: "/"
+    directories:
+      - "/"
+      - "/consumer"
+      - "/daemon"
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      go-modules:
+        patterns: ["*"]
+        group-by: dependency-name
+    # The nested modules see the root's dependencies as indirect, which
+    # Dependabot skips unless they are named here. When the root gains a direct
+    # dependency that the public packages import, add it to this list.
+    allow:
+      - dependency-type: direct
+      - dependency-name: "github.com/cli/go-gh/v2"
+        dependency-type: all
+      - dependency-name: "github.com/rivo/uniseg"
+        dependency-type: all
+      - dependency-name: "golang.org/x/term"
+        dependency-type: all
+
   - package-ecosystem: npm
     directory: "/daemon/web"
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    # Every npm PR rewrites the same lockfile. Majors still arrive alone.
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
