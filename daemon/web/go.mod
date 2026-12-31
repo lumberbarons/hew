@@ -4,4 +4,4 @@
 // ../dist, which belongs to the daemon module.
 module github.com/lumberbarons/hew/daemon/web
 
-go 1.26.12
+go 1.27.5
