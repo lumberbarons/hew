@@ -5,7 +5,7 @@ go 1.26.12
 require (
 	github.com/cli/go-gh/v2 v2.17.0
 	github.com/rivo/uniseg v0.4.7
-	github.com/urfave/cli/v3 v3.16.0
+	github.com/urfave/cli/v3 v3.16.2
 	golang.org/x/term v0.49.0
 )
 
