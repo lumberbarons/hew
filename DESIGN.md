@@ -1267,9 +1267,12 @@ minimum; a consumer that pins an older toolchain than that is out of contract.
   see gobco note in open questions), enforced with `go-test-coverage` in CI.
   `cmd/` wiring is excluded so the bar bites on the logic packages
   (`internal/model`, `internal/render`, `internal/conventions`, `internal/gh`).
-- **Dependabot** keeps the SHA-pinned actions and Go modules fresh (`github-actions`
-  and `gomod` ecosystems), configured with a cooldown so new releases settle before
-  we pick them up.
+- **Dependabot** keeps the SHA-pinned actions, Go modules and the daemon UI's npm
+  packages fresh (`github-actions`, `gomod` and `npm` ecosystems), configured with a
+  cooldown so new releases settle before we pick them up. A Go bump updates the root,
+  `consumer/` and `daemon/` in one PR, because the nested modules must stay tidy
+  against the root. Actions and npm minor and patch bumps are each grouped; majors
+  arrive alone.
 - **Releases are tag-driven**: pushing a `vX.Y.Z` tag runs goreleaser. The `release`
   workflow can also be run by hand from `main` with a patch, minor or major bump: it
   requires green CI on that commit, creates the annotated tag and builds in the same
