@@ -96,6 +96,7 @@ ADRs live in `docs/adr/`. Read the relevant ADRs before proposing architectural 
 | ADR | When this applies |
 |---|---|
 | [ADR-0001](docs/adr/0001-add-discovery-issue-type.md) | Changes to issue types, discovery claims, implementation selection, PR inference, or epic membership |
+| [ADR-0002](docs/adr/0002-represent-forgejo-epics-as-dependencies.md) | Changes to how epics, parent links, blockers, cycle checks or the `epic` label work on a Forgejo backend |
 
 ## Specs
 
@@ -104,3 +105,4 @@ Feature specs live in `specs/`. Each spec records its status, work items, and ac
 | Spec | Scope |
 |---|---|
 | [001 — Idea Issues](specs/001-idea-issues/spec.md) | The `idea` issue type, discovery claims, readiness, and the hewd Ideas page |
+| [002 — Forgejo Backend](specs/002-forgejo-backend/spec.md) | Backend selection, credentials, issues, epics, pull requests and hewd on a Forgejo instance |
