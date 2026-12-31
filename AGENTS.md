@@ -105,3 +105,4 @@ Feature specs live in `specs/`. Each spec records its status, work items, and ac
 | Spec | Scope |
 |---|---|
 | [001 — Idea Issues](specs/001-idea-issues/spec.md) | The `idea` issue type, discovery claims, readiness, and the hewd Ideas page |
+| [002 — Forgejo Backend](specs/002-forgejo-backend/spec.md) | Backend selection, credentials, issues, epics, pull requests and hewd on a Forgejo instance |
