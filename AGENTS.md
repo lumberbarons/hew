@@ -96,6 +96,7 @@ ADRs live in `docs/adr/`. Read the relevant ADRs before proposing architectural 
 | ADR | When this applies |
 |---|---|
 | [ADR-0001](docs/adr/0001-add-discovery-issue-type.md) | Changes to issue types, discovery claims, implementation selection, PR inference, or epic membership |
+| [ADR-0002](docs/adr/0002-represent-forgejo-epics-as-dependencies.md) | Changes to how epics, parent links, blockers, cycle checks or the `epic` label work on a Forgejo backend |
 
 ## Specs
 
